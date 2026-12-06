@@ -1,0 +1,412 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MochiFM — Focus Music Player (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="3bf1cfb660a979ec===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-base': '#111015',
+        'vinyl-amber': '#E8A849',
+        'vinyl-amber-soft': '#3D2B0A',
+        'studio-sage': '#8FA89B',
+        'light-primary': '#9E5D05',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#FCE3B4',
+        'light-on-primary-container': '#3D2B0A',
+        'light-secondary': '#5E586B',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E6E2ED',
+        'light-on-secondary-container': '#1E1B24',
+        'light-tertiary': '#9E5D05',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FCE3B4',
+        'light-on-tertiary-container': '#3D2B0A',
+        'light-surface': '#F7F4EE',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFECE4',
+        'light-surface-container': '#E7E3D9',
+        'light-surface-container-high': '#DDD8CC',
+        'light-surface-container-highest': '#D2CCC0',
+        'light-on-surface': '#18161C',
+        'light-on-surface-variant': '#555060',
+        'light-outline': '#706A7C',
+        'light-outline-variant': '#C7C1B5',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'dark-primary': '#E8A849',
+        'dark-on-primary': '#111015',
+        'dark-primary-container': '#3D2B0A',
+        'dark-on-primary-container': '#FCE3B4',
+        'dark-secondary': '#C4BED0',
+        'dark-on-secondary': '#1E1B24',
+        'dark-secondary-container': '#2B2833',
+        'dark-on-secondary-container': '#E6E2ED',
+        'dark-tertiary': '#E8A849',
+        'dark-on-tertiary': '#111015',
+        'dark-tertiary-container': '#3D2B0A',
+        'dark-on-tertiary-container': '#FCE3B4',
+        'dark-surface': '#111015',
+        'dark-surface-container-lowest': '#0B0A0E',
+        'dark-surface-container-low': '#16151B',
+        'dark-surface-container': '#1C1A22',
+        'dark-surface-container-high': '#25232D',
+        'dark-surface-container-highest': '#302D3A',
+        'dark-on-surface': '#F3F0EA',
+        'dark-on-surface-variant': '#A8A3B3',
+        'dark-outline': '#7E7A89',
+        'dark-outline-variant': '#383442',
+        'dark-error': '#E58A82',
+        'dark-on-error': '#3B0908',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '16px',
+        'md': '20px',
+        'lg': '28px',
+        'xl': '36px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Nunito"', 'sans-serif'],
+        'headline': ['"Nunito"', 'sans-serif'],
+        'title': ['"Nunito"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Nunito"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&amp;family=Commissioner:wght@400;500;600&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary dark:selection:bg-dark-primary selection:text-light-on-primary dark:selection:text-dark-on-primary transition-colors duration-surface-enter">
+
+  <div class="relative min-h-screen w-full overflow-hidden flex flex-col justify-between p-gutter-md gap-gutter-md">
+
+    <!-- Floating Minimal Top Bar -->
+    <header class="relative z-10 flex items-center justify-between gap-gutter-xs w-full">
+      <div class="flex items-center gap-gutter-xs">
+        <div class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container/90 dark:bg-dark-surface-container/90 backdrop-blur-md border border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary">
+            <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">album</span>
+          </span>
+          <span class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">MochiFM</span>
+        </div>
+
+        <nav aria-label="App views" class="inline-flex items-center gap-gutter-xs p-gutter-xs rounded-full bg-light-surface-container/90 dark:bg-dark-surface-container/90 backdrop-blur-md border border-light-outline-variant dark:border-dark-outline-variant">
+          <a href="FocusPlayerMobile.html" aria-current="page" aria-label="Radio mode" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">radio</span>
+          </a>
+          <a href="../explore-mobile/ExploreMobile.html" aria-label="Explore mixes and tracks" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">explore</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs">
+        <div class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container/90 dark:bg-dark-surface-container/90 backdrop-blur-md border border-light-outline-variant dark:border-dark-outline-variant">
+          <span id="status-dot" class="w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary" aria-hidden="true"></span>
+          <span id="bpm-readout" class="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-md">84 BPM</span>
+        </div>
+
+        <!-- COMPONENT: button-icon -->
+        <button id="theme-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Switch to light theme" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant transition-colors duration-state-change ease-state-change active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary">
+          <span id="theme-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">light_mode</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Center Hero: Vintage Vinyl Record Turntable -->
+    <main class="relative z-10 flex-1 flex items-center justify-center py-gutter-sm" aria-label="Vintage vinyl record player">
+      <div class="relative flex items-center justify-center w-[310px] h-[310px] rounded-xl bg-light-surface-container-low/90 dark:bg-dark-surface-container-low/80 border border-light-outline-variant dark:border-dark-outline-variant">
+
+        <svg viewBox="0 0 360 360" class="w-[270px] h-[270px]" role="img" aria-label="Spinning vinyl record">
+          <defs>
+            <radialGradient id="vinyl-sheen" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#1C1A22"></stop>
+              <stop offset="65%" stop-color="#0B0A0E"></stop>
+              <stop offset="100%" stop-color="#16151B"></stop>
+            </radialGradient>
+            <linearGradient id="light-wedge" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#F3F0EA" stop-opacity="0.09"></stop>
+              <stop offset="50%" stop-color="#F3F0EA" stop-opacity="0"></stop>
+              <stop offset="100%" stop-color="#F3F0EA" stop-opacity="0.07"></stop>
+            </linearGradient>
+          </defs>
+
+          <circle cx="180" cy="180" r="168" fill="#16151B" stroke="#383442" stroke-width="2"></circle>
+          <circle cx="180" cy="180" r="160" fill="url(#vinyl-sheen)"></circle>
+
+          <g id="vinyl-disc" style="transform-origin: 180px 180px;">
+            <circle cx="180" cy="180" r="148" fill="none" stroke="#25232D" stroke-width="1"></circle>
+            <circle cx="180" cy="180" r="134" fill="none" stroke="#1C1A22" stroke-width="1"></circle>
+            <circle cx="180" cy="180" r="120" fill="none" stroke="#25232D" stroke-width="1"></circle>
+            <circle cx="180" cy="180" r="106" fill="none" stroke="#1C1A22" stroke-width="1"></circle>
+            <circle cx="180" cy="180" r="92" fill="none" stroke="#25232D" stroke-width="1"></circle>
+            <circle cx="180" cy="180" r="78" fill="none" stroke="#1C1A22" stroke-width="1"></circle>
+            <path d="M 180 34 A 146 146 0 0 1 224 41" fill="none" stroke="#383442" stroke-width="1.5" stroke-linecap="round"></path>
+            <path d="M 180 326 A 146 146 0 0 1 136 319" fill="none" stroke="#383442" stroke-width="1.5" stroke-linecap="round"></path>
+
+            <circle cx="180" cy="180" r="56" fill="#E8A849"></circle>
+            <circle cx="180" cy="180" r="52" fill="none" stroke="#111015" stroke-width="1" stroke-opacity="0.25"></circle>
+            <text x="180" y="162" text-anchor="middle" fill="#111015" font-family="Nunito, sans-serif" font-size="9" font-weight="800" letter-spacing="1.5">MOCHIFM</text>
+            <text id="vinyl-label-title" x="180" y="198" text-anchor="middle" fill="#111015" font-family="Nunito, sans-serif" font-size="10" font-weight="700">DEEP WORK</text>
+            <text x="180" y="212" text-anchor="middle" fill="#111015" font-family="Source Code Pro, monospace" font-size="8" font-weight="500" opacity="0.75">33⅓ RPM</text>
+            <circle cx="180" cy="180" r="7" fill="#111015" stroke="#383442" stroke-width="1.5"></circle>
+          </g>
+
+          <circle cx="180" cy="180" r="158" fill="url(#light-wedge)" pointer-events="none"></circle>
+        </svg>
+
+        <!-- Vintage Tonearm -->
+        <svg viewBox="0 0 120 280" class="absolute right-2 top-4 w-20 h-44 pointer-events-none" aria-hidden="true">
+          <g id="tonearm" class="transition-transform duration-surface-enter ease-surface-enter" style="transform-origin: 84px 36px; transform: rotate(0deg);">
+            <circle cx="84" cy="36" r="18" fill="#25232D" stroke="#7E7A89" stroke-width="1.5"></circle>
+            <circle cx="84" cy="36" r="8" fill="#E8A849"></circle>
+            <rect x="74" y="6" width="20" height="14" rx="4" fill="#302D3A" stroke="#7E7A89" stroke-width="1"></rect>
+            <path d="M 84 44 L 80 148 L 48 214" fill="none" stroke="#C4BED0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path>
+            <rect x="34" y="208" width="20" height="10" rx="3" transform="rotate(-26 44 213)" fill="#E8A849"></rect>
+          </g>
+        </svg>
+      </div>
+    </main>
+
+    <!-- Floating Bottom Chips + Minimal Transport Dock -->
+    <footer class="relative z-10 flex flex-col gap-gutter-sm w-full">
+
+      <!-- Horizontal Scroll Row of Tap-Friendly Chips -->
+      <section aria-label="Moods and profession playlists" class="p-gutter-sm rounded-full bg-light-surface-container/90 dark:bg-dark-surface-container/90 backdrop-blur-md border border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-gutter-sm overflow-x-auto">
+        <!-- COMPONENT: chip-filter-selected -->
+        <button data-component-id="chip-filter-selected" data-component-type="chip" data-component-variant="filter" type="button" aria-pressed="true" data-channel="deep-work" class="channel-chip shrink-0 inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md py-gutter-xs rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md transition-transform duration-state-change ease-state-change active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">bolt</span>
+          <span data-design-text-token="label-md">Deep Work</span>
+        </button>
+
+        <!-- COMPONENT: chip-filter -->
+        <button data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" type="button" aria-pressed="false" data-channel="flow-state" class="channel-chip shrink-0 inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md transition-colors duration-state-change ease-state-change active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary">
+          <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">waves</span>
+          <span data-design-text-token="label-md">Flow State</span>
+        </button>
+
+        <!-- COMPONENT: chip-filter -->
+        <button data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" type="button" aria-pressed="false" data-channel="late-night" class="channel-chip shrink-0 inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md transition-colors duration-state-change ease-state-change active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary">
+          <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">wb_twilight</span>
+          <span data-design-text-token="label-md">Late Night</span>
+        </button>
+
+        <!-- COMPONENT: chip-filter -->
+        <button data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" type="button" aria-pressed="false" data-channel="software-dev" class="channel-chip shrink-0 inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md transition-colors duration-state-change ease-state-change active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary">
+          <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">terminal</span>
+          <span data-design-text-token="label-md">Software Dev</span>
+        </button>
+
+        <!-- COMPONENT: chip-filter -->
+        <button data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" type="button" aria-pressed="false" data-channel="design-art" class="channel-chip shrink-0 inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md transition-colors duration-state-change ease-state-change active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary">
+          <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">palette</span>
+          <span data-design-text-token="label-md">Design &amp; Art</span>
+        </button>
+
+        <!-- COMPONENT: chip-filter -->
+        <button data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" type="button" aria-pressed="false" data-channel="writing" class="channel-chip shrink-0 inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md transition-colors duration-state-change ease-state-change active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary">
+          <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">edit_note</span>
+          <span data-design-text-token="label-md">Writing</span>
+        </button>
+      </section>
+
+      <!-- Thumb-Friendly Bottom Transport Bar -->
+      <nav aria-label="Playback controls" class="p-gutter-md rounded-xl bg-light-surface-container/90 dark:bg-dark-surface-container/90 backdrop-blur-md border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm">
+        <!-- Small Now Playing Label + Channel Name + Link -->
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary shrink-0" aria-hidden="true"></span>
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase tracking-wider" data-design-text-token="label-sm">Now Playing</span>
+          </div>
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span id="channel-title" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Midnight Synth Study</span>
+            <a id="credit-link" href="https://kaito-waves.fm" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-gutter-xs font-label text-label-sm text-light-primary dark:text-dark-primary underline decoration-light-primary dark:decoration-dark-primary underline-offset-4 hover:text-light-on-surface dark:hover:text-dark-on-surface shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm">
+              <span id="credit-name" class="font-label text-label-sm" data-design-text-token="label-sm">Kaito Waves</span>
+              <span class="material-symbols-outlined text-label-sm" aria-hidden="true">open_in_new</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Transport + Volume Row -->
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <!-- COMPONENT: button-icon -->
+            <button id="prev-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Previous track" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant transition-colors duration-state-change ease-state-change active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">skip_previous</span>
+            </button>
+
+            <!-- COMPONENT: button-icon-play -->
+            <button id="play-btn" data-component-id="button-icon-play" data-component-type="button" data-component-variant="icon" type="button" aria-label="Pause stream" class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary transition-transform duration-state-change ease-state-change active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-on-surface dark:focus-visible:ring-dark-on-surface">
+              <span id="play-icon" class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">pause</span>
+            </button>
+
+            <!-- COMPONENT: button-icon -->
+            <button id="next-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Next track" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant transition-colors duration-state-change ease-state-change active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">skip_next</span>
+            </button>
+          </div>
+
+          <!-- Mute/Volume Quick Toggle -->
+          <!-- COMPONENT: button-icon -->
+          <button id="mute-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Mute or unmute audio" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-primary dark:text-dark-primary border border-light-outline-variant dark:border-dark-outline-variant transition-colors duration-state-change ease-state-change active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary">
+            <span id="mute-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">volume_up</span>
+          </button>
+        </div>
+      </nav>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const CHANNELS = {
+        'deep-work': { title: 'Midnight Synth Study', short: 'DEEP WORK', credit: 'Kaito Waves', url: 'https://kaito-waves.fm', bpm: '84 BPM' },
+        'flow-state': { title: 'Neon Bloom Radio', short: 'FLOW STATE', credit: 'Sora Takahashi', url: 'https://soratakahashi.audio', bpm: '96 BPM' },
+        'late-night': { title: 'Afterhours Lo-Fi', short: 'LATE NIGHT', credit: 'Mina & Co.', url: 'https://minaco.fm', bpm: '72 BPM' },
+        'software-dev': { title: 'Compiler Drift', short: 'DEV MIX', credit: 'Nadia Vance', url: 'https://nadiavance.dev/audio', bpm: '108 BPM' },
+        'design-art': { title: 'Pastel Vector Mix', short: 'DESIGN', credit: 'Studio Taro', url: 'https://studiotaro.design', bpm: '92 BPM' },
+        'writing': { title: 'Typewriter Quiet', short: 'WRITING', credit: 'Clara Lindqvist', url: 'https://claralindqvist.se', bpm: '68 BPM' }
+      };
+
+      let isPlaying = true;
+      let isMuted = false;
+      let activeKey = 'deep-work';
+      let angle = 0;
+
+      const vinylDisc = document.getElementById('vinyl-disc');
+      const vinylLabelTitle = document.getElementById('vinyl-label-title');
+      const tonearm = document.getElementById('tonearm');
+      const playBtn = document.getElementById('play-btn');
+      const playIcon = document.getElementById('play-icon');
+      const statusDot = document.getElementById('status-dot');
+      const muteBtn = document.getElementById('mute-btn');
+      const muteIcon = document.getElementById('mute-icon');
+      const themeBtn = document.getElementById('theme-btn');
+      const themeIcon = document.getElementById('theme-icon');
+
+      const channelTitle = document.getElementById('channel-title');
+      const creditName = document.getElementById('credit-name');
+      const creditLink = document.getElementById('credit-link');
+      const bpmReadout = document.getElementById('bpm-readout');
+
+      function spinRecord() {
+        if (isPlaying) {
+          angle = (angle + 0.65) % 360;
+          vinylDisc.style.transform = 'rotate(' + angle + 'deg)';
+        }
+        requestAnimationFrame(spinRecord);
+      }
+      requestAnimationFrame(spinRecord);
+
+      function selectChannel(key) {
+        if (!CHANNELS[key]) return;
+        activeKey = key;
+        const ch = CHANNELS[key];
+        channelTitle.textContent = ch.title;
+        vinylLabelTitle.textContent = ch.short;
+        creditName.textContent = ch.credit;
+        creditLink.href = ch.url;
+        bpmReadout.textContent = ch.bpm;
+
+        document.querySelectorAll('.channel-chip').forEach((btn) => {
+          const isMatch = btn.dataset.channel === key;
+          btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+          if (isMatch) {
+            btn.className = 'channel-chip shrink-0 inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md py-gutter-xs rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md transition-transform duration-state-change ease-state-change active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary';
+          } else {
+            btn.className = 'channel-chip shrink-0 inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md transition-colors duration-state-change ease-state-change active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary';
+          }
+        });
+      }
+
+      document.querySelectorAll('.channel-chip').forEach((btn) => {
+        btn.addEventListener('click', () => selectChannel(btn.dataset.channel));
+      });
+
+      playBtn.addEventListener('click', () => {
+        isPlaying = !isPlaying;
+        playIcon.textContent = isPlaying ? 'pause' : 'play_arrow';
+        playBtn.setAttribute('aria-label', isPlaying ? 'Pause stream' : 'Play stream');
+        tonearm.style.transform = isPlaying ? 'rotate(0deg)' : 'rotate(-22deg)';
+        statusDot.className = isPlaying ? 'w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary' : 'w-2 h-2 rounded-full bg-light-outline dark:bg-dark-outline';
+      });
+
+      themeBtn.addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+        themeBtn.setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
+      });
+
+      const keys = Object.keys(CHANNELS);
+      document.getElementById('prev-btn').addEventListener('click', () => {
+        const idx = (keys.indexOf(activeKey) - 1 + keys.length) % keys.length;
+        selectChannel(keys[idx]);
+      });
+      document.getElementById('next-btn').addEventListener('click', () => {
+        const idx = (keys.indexOf(activeKey) + 1) % keys.length;
+        selectChannel(keys[idx]);
+      });
+
+      muteBtn.addEventListener('click', () => {
+        isMuted = !isMuted;
+        muteIcon.textContent = isMuted ? 'volume_off' : 'volume_up';
+      });
+    })();
+  </script>
+
+
+</body></html>
