@@ -6,6 +6,7 @@ interface RadioViewProps {
   activeChannelKey: string;
   vinylShortLabel: string;
   isPlaying: boolean;
+  emptyMessage: string | null;
   onSelectChannel: (key: string) => void;
 }
 
@@ -13,6 +14,7 @@ export const RadioView: React.FC<RadioViewProps> = ({
   activeChannelKey,
   vinylShortLabel,
   isPlaying,
+  emptyMessage,
   onSelectChannel,
 }) => {
   return (
@@ -59,6 +61,17 @@ export const RadioView: React.FC<RadioViewProps> = ({
             );
           })}
         </section>
+        {emptyMessage && (
+          <p
+            role="status"
+            className="flex items-center justify-center gap-gutter-xs rounded-lg border border-light-outline-variant bg-light-surface-container-high px-gutter-md py-gutter-sm text-center font-label text-label-md text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface-variant"
+          >
+            <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+              info
+            </span>
+            {emptyMessage}
+          </p>
+        )}
       </footer>
     </>
   );

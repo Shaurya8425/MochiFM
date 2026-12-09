@@ -15,6 +15,7 @@ import { getRadioChannelMood } from './data/adapter';
 
 const INITIAL_CHANNEL = RADIO_CHANNELS[0];
 const TRACKS_BY_ID = new Map(EXPLORE_TRACKS.map((track) => [track.id, track]));
+const EMPTY_RADIO_MOOD_MESSAGE = 'No tracks yet for this mood';
 
 function shuffleTracks(tracks: FocusTrack[]): FocusTrack[] {
   const shuffled = [...tracks];
@@ -175,7 +176,7 @@ export default function App() {
       const mood = getRadioChannelMood(channel.soundProfile);
       const tracks = EXPLORE_TRACKS.filter((track) => track.mood === mood);
       if (!startQueue(tracks)) {
-        stopQueue(`No real tracks are available for ${mood}.`);
+        stopQueue('Choose a station or track');
       }
     },
     [startQueue, stopQueue]
@@ -279,6 +280,10 @@ export default function App() {
 
   const selectedRadio =
     RADIO_CHANNELS.find((channel) => channel.key === activeRadioKey) ?? INITIAL_CHANNEL;
+  const selectedRadioMood = getRadioChannelMood(selectedRadio.soundProfile);
+  const radioEmptyMessage = EXPLORE_TRACKS.some((track) => track.mood === selectedRadioMood)
+    ? null
+    : EMPTY_RADIO_MOOD_MESSAGE;
   const nowPlayingTitle = currentTrack?.title ?? playbackMessage ?? 'Choose a station or track';
   const nowPlayingCredit = currentTrack?.channel ?? '';
   const nowPlayingUrl = currentTrack?.channelUrl ?? '';
@@ -299,7 +304,7 @@ export default function App() {
         <div
           className={`mx-auto flex w-full min-w-0 flex-1 pb-60 md:pb-36 ${
             activeView === 'radio'
-              ? 'max-w-5xl flex-col items-center gap-gutter-md lg:content-start lg:flex-row lg:flex-wrap lg:justify-center lg:gap-x-8 lg:gap-y-gutter-md xl:gap-x-10'
+              ? 'max-w-5xl flex-col items-center gap-gutter-md lg:content-evenly lg:flex-row lg:flex-wrap lg:justify-center lg:gap-x-8 lg:gap-y-gutter-md xl:gap-x-10'
               : 'flex-col gap-gutter-lg md:gap-section'
           }`}
         >
@@ -307,7 +312,7 @@ export default function App() {
             className={
               activeView === 'radio'
                 ? 'order-2 w-full max-w-[360px] lg:order-2 lg:min-w-[320px] lg:max-w-none lg:flex-[0_1_583px] xl:flex-[0_1_604px]'
-                : 'w-full'
+                : 'hidden'
             }
           >
             <YouTubePlayer
@@ -331,6 +336,7 @@ export default function App() {
               activeChannelKey={activeRadioKey}
               vinylShortLabel={vinylShortLabel}
               isPlaying={isPlaying}
+              emptyMessage={radioEmptyMessage}
               onSelectChannel={handleSelectRadioChannel}
             />
           ) : (
