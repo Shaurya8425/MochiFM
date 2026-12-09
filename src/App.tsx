@@ -1,27 +1,32 @@
-import { useCallback, useEffect, useState } from 'react';
-import { focusAudio } from './audio/focusAudioEngine';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ExploreView } from './components/ExploreView';
 import { RadioView } from './components/RadioView';
 import { TopBar, type AppView } from './components/TopBar';
+import { YouTubePlayer } from './components/YouTubePlayer';
 import {
+  EXPLORE_TRACKS,
   RADIO_CHANNELS,
+  type ChannelTrack,
   type CreatorChannel,
   type FocusTrack,
-  type SoundProfileKey,
 } from './data/catalog';
-
-interface PlaybackState {
-  channelKey: string;
-  title: string;
-  credit: string;
-  url: string;
-  vinylShortLabel: string;
-  bpm: number;
-  bpmLabel: string;
-  soundProfile: SoundProfileKey;
-}
+import { getRadioChannelMood } from './data/adapter';
 
 const INITIAL_CHANNEL = RADIO_CHANNELS[0];
+const TRACKS_BY_ID = new Map(EXPLORE_TRACKS.map((track) => [track.id, track]));
+
+function shuffleTracks(tracks: FocusTrack[]): FocusTrack[] {
+  const shuffled = [...tracks];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
+}
+
+function uniqueTracks(tracks: FocusTrack[]): FocusTrack[] {
+  return [...new Map(tracks.map((track) => [track.id, track])).values()];
+}
 
 export default function App() {
   const [activeView, setActiveView] = useState<AppView>('radio');
@@ -31,21 +36,20 @@ export default function App() {
     return saved ? saved === 'dark' : true;
   });
 
-  const [isPlaying, setIsPlaying] = useState<boolean>(true);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [volume, setVolume] = useState<number>(72);
-  const [audioStarted, setAudioStarted] = useState<boolean>(false);
-
-  const [playback, setPlayback] = useState<PlaybackState>({
-    channelKey: INITIAL_CHANNEL.key,
-    title: INITIAL_CHANNEL.title,
-    credit: INITIAL_CHANNEL.credit,
-    url: INITIAL_CHANNEL.url,
-    vinylShortLabel: INITIAL_CHANNEL.shortLabel,
-    bpm: INITIAL_CHANNEL.bpm,
-    bpmLabel: INITIAL_CHANNEL.bpmLabel,
-    soundProfile: INITIAL_CHANNEL.soundProfile,
-  });
+  const [playRequested, setPlayRequested] = useState(false);
+  const [playIntent, setPlayIntent] = useState(0);
+  const [activeRadioKey, setActiveRadioKey] = useState(INITIAL_CHANNEL.key);
+  const [currentTrack, setCurrentTrack] = useState<FocusTrack | null>(null);
+  const [playbackMessage, setPlaybackMessage] = useState<string | null>(null);
+  const queueSourceRef = useRef<FocusTrack[]>([]);
+  const queueRef = useRef<FocusTrack[]>([]);
+  const queueIndexRef = useRef(-1);
+  const currentTrackRef = useRef<FocusTrack | null>(null);
+  const failedTrackIdsRef = useRef(new Set<string>());
+  const playRequestedRef = useRef(false);
 
   // Sync theme class on <html>
   useEffect(() => {
@@ -58,159 +62,211 @@ export default function App() {
     window.localStorage.setItem('mochifm-theme', isDark ? 'dark' : 'light');
   }, [isDark]);
 
-  // Unlock Web Audio on first user interaction when stream starts in spinning state
-  useEffect(() => {
-    if (audioStarted || !isPlaying) return;
-    const unlock = () => {
-      focusAudio.setVolume(volume);
-      focusAudio.setMuted(isMuted);
-      void focusAudio.play(playback.soundProfile, playback.bpm);
-      setAudioStarted(true);
-    };
-    window.addEventListener('pointerdown', unlock, { once: true });
-    return () => window.removeEventListener('pointerdown', unlock);
-  }, [audioStarted, isPlaying, isMuted, playback.bpm, playback.soundProfile, volume]);
+  const setRequestedPlayback = useCallback((requested: boolean) => {
+    playRequestedRef.current = requested;
+    setPlayRequested(requested);
+  }, []);
+
+  const requestPlay = useCallback(() => {
+    setRequestedPlayback(true);
+    setPlayIntent((intent) => intent + 1);
+  }, [setRequestedPlayback]);
+
+  const stopQueue = useCallback(
+    (message: string) => {
+      queueSourceRef.current = [];
+      queueRef.current = [];
+      queueIndexRef.current = -1;
+      currentTrackRef.current = null;
+      failedTrackIdsRef.current.clear();
+      setCurrentTrack(null);
+      setPlaybackMessage(message);
+      setRequestedPlayback(false);
+    },
+    [setRequestedPlayback]
+  );
+
+  const playQueueEntry = useCallback(
+    (queue: FocusTrack[], index: number) => {
+      const track = queue[index];
+      if (!track) return false;
+      queueRef.current = queue;
+      queueIndexRef.current = index;
+      currentTrackRef.current = track;
+      setCurrentTrack(track);
+      setPlaybackMessage(null);
+      requestPlay();
+      return true;
+    },
+    [requestPlay]
+  );
+
+  const startQueue = useCallback(
+    (tracks: FocusTrack[], selectedTrack?: FocusTrack) => {
+      const source = uniqueTracks(tracks);
+      if (source.length === 0) return false;
+
+      const selected = selectedTrack
+        ? source.find((track) => track.id === selectedTrack.id)
+        : undefined;
+      if (selectedTrack && !selected) return false;
+
+      const queue = selected
+        ? [selected, ...shuffleTracks(source.filter((track) => track.id !== selected.id))]
+        : shuffleTracks(source);
+      queueSourceRef.current = source;
+      failedTrackIdsRef.current.clear();
+      return playQueueEntry(queue, 0);
+    },
+    [playQueueEntry]
+  );
+
+  const advanceQueue = useCallback(
+    (direction: 1 | -1) => {
+      const queue = queueRef.current;
+      const source = queueSourceRef.current;
+      const currentIndex = queueIndexRef.current;
+      if (!queue.length || !source.length || currentIndex < 0) return false;
+
+      if (direction === 1) {
+        let nextIndex = currentIndex + 1;
+        while (nextIndex < queue.length && failedTrackIdsRef.current.has(queue[nextIndex].id)) {
+          nextIndex += 1;
+        }
+        if (nextIndex < queue.length) return playQueueEntry(queue, nextIndex);
+
+        if (failedTrackIdsRef.current.size >= source.length) return false;
+        const available = source.filter((track) => !failedTrackIdsRef.current.has(track.id));
+        const nextQueue = shuffleTracks(available);
+        const currentId = currentTrackRef.current?.id;
+        if (nextQueue.length > 1 && nextQueue[0].id === currentId) {
+          [nextQueue[0], nextQueue[1]] = [nextQueue[1], nextQueue[0]];
+        }
+        failedTrackIdsRef.current.clear();
+        return playQueueEntry(nextQueue, 0);
+      }
+
+      let previousIndex = currentIndex - 1;
+      if (previousIndex < 0) previousIndex = queue.length - 1;
+      let checked = 0;
+      while (checked < queue.length && failedTrackIdsRef.current.has(queue[previousIndex].id)) {
+        previousIndex = (previousIndex - 1 + queue.length) % queue.length;
+        checked += 1;
+      }
+      if (checked >= queue.length) return false;
+      return playQueueEntry(queue, previousIndex);
+    },
+    [playQueueEntry]
+  );
 
   const handleSelectRadioChannel = useCallback(
     (key: string) => {
-      const ch = RADIO_CHANNELS.find((item) => item.key === key);
-      if (!ch) return;
-      setPlayback({
-        channelKey: ch.key,
-        title: ch.title,
-        credit: ch.credit,
-        url: ch.url,
-        vinylShortLabel: ch.shortLabel,
-        bpm: ch.bpm,
-        bpmLabel: ch.bpmLabel,
-        soundProfile: ch.soundProfile,
-      });
-      setIsPlaying(true);
-      setAudioStarted(true);
-      focusAudio.setVolume(volume);
-      focusAudio.setMuted(isMuted);
-      void focusAudio.play(ch.soundProfile, ch.bpm);
+      const channel = RADIO_CHANNELS.find((item) => item.key === key);
+      if (!channel) return;
+      setActiveRadioKey(channel.key);
+      const mood = getRadioChannelMood(channel.soundProfile);
+      const tracks = EXPLORE_TRACKS.filter((track) => track.mood === mood);
+      if (!startQueue(tracks)) {
+        stopQueue(`No real tracks are available for ${mood}.`);
+      }
     },
-    [isMuted, volume]
+    [startQueue, stopQueue]
   );
 
   const handlePlayTrack = useCallback(
-    (track: FocusTrack) => {
-      const shortMap: Record<SoundProfileKey, string> = {
-        'deep-work': 'DEEP WORK',
-        'flow-state': 'FLOW STATE',
-        'late-night': 'LATE NIGHT',
-        'software-dev': 'DEV MIX',
-        'design-art': 'DESIGN',
-        writing: 'WRITING',
-      };
-      setPlayback({
-        channelKey: track.soundProfile,
-        title: track.title,
-        credit: track.channel,
-        url: track.channelUrl,
-        vinylShortLabel: shortMap[track.soundProfile],
-        bpm: track.bpm,
-        bpmLabel: track.bpmLabel,
-        soundProfile: track.soundProfile,
-      });
-      setIsPlaying(true);
-      setAudioStarted(true);
-      focusAudio.setVolume(volume);
-      focusAudio.setMuted(isMuted);
-      void focusAudio.play(track.soundProfile, track.bpm);
+    (track: FocusTrack, filteredTracks: FocusTrack[]) => {
+      if (!startQueue(filteredTracks, track)) {
+        stopQueue('This track is not available in the current queue.');
+      }
     },
-    [isMuted, volume]
+    [startQueue, stopQueue]
   );
 
   const handlePlayChannelTrack = useCallback(
-    (title: string, channel: CreatorChannel) => {
-      const shortMap: Record<SoundProfileKey, string> = {
-        'deep-work': 'DEEP WORK',
-        'flow-state': 'FLOW STATE',
-        'late-night': 'LATE NIGHT',
-        'software-dev': 'DEV MIX',
-        'design-art': 'DESIGN',
-        writing: 'WRITING',
-      };
-      setPlayback({
-        channelKey: channel.soundProfile,
-        title,
-        credit: channel.name,
-        url: channel.youtube,
-        vinylShortLabel: shortMap[channel.soundProfile],
-        bpm: channel.bpm,
-        bpmLabel: channel.bpmLabel,
-        soundProfile: channel.soundProfile,
-      });
-      setIsPlaying(true);
-      setAudioStarted(true);
-      focusAudio.setVolume(volume);
-      focusAudio.setMuted(isMuted);
-      void focusAudio.play(channel.soundProfile, channel.bpm);
+    (track: ChannelTrack, channel: CreatorChannel, channelQueue: ChannelTrack[]) => {
+      const queue: FocusTrack[] = [];
+      for (const item of channelQueue) {
+        const catalogTrack = TRACKS_BY_ID.get(item.id);
+        if (!catalogTrack) {
+          console.error(
+            `Channel "${channel.name}" contains track "${item.id}" missing from the playback catalog.`
+          );
+          stopQueue(`Some tracks from ${channel.name} are unavailable.`);
+          return;
+        }
+        queue.push(catalogTrack);
+      }
+      const selected = TRACKS_BY_ID.get(track.id);
+      if (!selected || !startQueue(queue, selected)) {
+        stopQueue(`No playable tracks are available for ${channel.name}.`);
+      }
     },
-    [isMuted, volume]
+    [startQueue, stopQueue]
   );
 
-  const handleTogglePlay = useCallback(() => {
-    setIsPlaying((prev) => {
-      const next = !prev;
-      if (next) {
-        setAudioStarted(true);
-        focusAudio.setVolume(volume);
-        focusAudio.setMuted(isMuted);
-        void focusAudio.play(playback.soundProfile, playback.bpm);
-      } else {
-        focusAudio.pause();
+  const handlePlayerError = useCallback(
+    (error: Error, fatal: boolean) => {
+      console.error(`[YouTubePlayer] ${error.message}`);
+      if (fatal) {
+        stopQueue('Could not load the YouTube player.');
+        return;
       }
-      return next;
-    });
-  }, [isMuted, playback.bpm, playback.soundProfile, volume]);
+      const failedTrack = currentTrackRef.current;
+      if (failedTrack) failedTrackIdsRef.current.add(failedTrack.id);
+      if (!advanceQueue(1)) {
+        stopQueue('No playable videos remain in this queue.');
+      }
+    },
+    [advanceQueue, stopQueue]
+  );
+
+  const handlePlayerEnded = useCallback(() => {
+    if (!advanceQueue(1)) stopQueue('No playable videos remain in this queue.');
+  }, [advanceQueue, stopQueue]);
+
+  const handleTogglePlay = useCallback(() => {
+    if (isPlaying) {
+      setRequestedPlayback(false);
+    } else if (currentTrackRef.current) {
+      requestPlay();
+    } else {
+      handleSelectRadioChannel(activeRadioKey);
+    }
+  }, [activeRadioKey, handleSelectRadioChannel, isPlaying, requestPlay, setRequestedPlayback]);
 
   const handlePrev = useCallback(() => {
-    const idx = RADIO_CHANNELS.findIndex((c) => c.key === playback.channelKey);
-    const currentIdx = idx === -1 ? 0 : idx;
-    const prevIdx = (currentIdx - 1 + RADIO_CHANNELS.length) % RADIO_CHANNELS.length;
-    handleSelectRadioChannel(RADIO_CHANNELS[prevIdx].key);
-  }, [handleSelectRadioChannel, playback.channelKey]);
+    advanceQueue(-1);
+  }, [advanceQueue]);
 
   const handleNext = useCallback(() => {
-    const idx = RADIO_CHANNELS.findIndex((c) => c.key === playback.channelKey);
-    const currentIdx = idx === -1 ? 0 : idx;
-    const nextIdx = (currentIdx + 1) % RADIO_CHANNELS.length;
-    handleSelectRadioChannel(RADIO_CHANNELS[nextIdx].key);
-  }, [handleSelectRadioChannel, playback.channelKey]);
+    if (!advanceQueue(1)) stopQueue('No playable videos remain in this queue.');
+  }, [advanceQueue, stopQueue]);
 
   const handleVolumeChange = useCallback(
     (nextVol: number) => {
       setVolume(nextVol);
-      if (nextVol > 0 && isMuted) {
-        setIsMuted(false);
-        focusAudio.setMuted(false);
-      }
-      focusAudio.setVolume(nextVol);
-      if (isPlaying && !audioStarted) {
-        setAudioStarted(true);
-        void focusAudio.play(playback.soundProfile, playback.bpm);
-      }
+      if (nextVol > 0 && isMuted) setIsMuted(false);
     },
-    [audioStarted, isMuted, isPlaying, playback.bpm, playback.soundProfile]
+    [isMuted]
   );
 
   const handleToggleMute = useCallback(() => {
-    setIsMuted((prev) => {
-      const next = !prev;
-      focusAudio.setMuted(next);
-      return next;
-    });
+    setIsMuted((muted) => !muted);
   }, []);
+
+  const selectedRadio =
+    RADIO_CHANNELS.find((channel) => channel.key === activeRadioKey) ?? INITIAL_CHANNEL;
+  const nowPlayingTitle = currentTrack?.title ?? playbackMessage ?? 'Choose a station or track';
+  const nowPlayingCredit = currentTrack?.channel ?? '';
+  const nowPlayingUrl = currentTrack?.channelUrl ?? '';
+  const vinylShortLabel = currentTrack?.mood.toUpperCase() ?? selectedRadio.shortLabel;
 
   return (
     <div className="min-h-screen w-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary dark:selection:bg-dark-primary selection:text-light-on-primary dark:selection:text-dark-on-primary transition-colors duration-surface-enter">
       <div
         className={`relative min-h-screen w-full flex flex-col p-gutter-md md:p-gutter-xl ${
           activeView === 'radio'
-            ? 'justify-between gap-gutter-md md:gap-0 overflow-hidden'
+            ? 'justify-between gap-gutter-md md:gap-0'
             : 'gap-gutter-lg md:gap-gutter-xl'
         }`}
       >
@@ -218,18 +274,31 @@ export default function App() {
           activeView={activeView}
           onChangeView={setActiveView}
           isPlaying={isPlaying}
-          bpmLabel={playback.bpmLabel}
+          bpmLabel={currentTrack?.bpmLabel ?? selectedRadio.bpmLabel}
           isDark={isDark}
           onToggleTheme={() => setIsDark((prev) => !prev)}
         />
 
+        <YouTubePlayer
+          videoId={currentTrack?.id ?? null}
+          title={currentTrack?.title ?? 'No video selected'}
+          playRequested={playRequested}
+          playIntent={playIntent}
+          volume={volume}
+          isMuted={isMuted}
+          emptyMessage={playbackMessage ?? 'Choose a station or track'}
+          onPlayingChange={setIsPlaying}
+          onEnded={handlePlayerEnded}
+          onError={handlePlayerError}
+        />
+
         {activeView === 'radio' ? (
           <RadioView
-            activeChannelKey={playback.channelKey}
-            nowPlayingTitle={playback.title}
-            nowPlayingCredit={playback.credit}
-            nowPlayingUrl={playback.url}
-            vinylShortLabel={playback.vinylShortLabel}
+            activeChannelKey={activeRadioKey}
+            nowPlayingTitle={nowPlayingTitle}
+            nowPlayingCredit={nowPlayingCredit}
+            nowPlayingUrl={nowPlayingUrl}
+            vinylShortLabel={vinylShortLabel}
             isPlaying={isPlaying}
             isMuted={isMuted}
             volume={volume}
@@ -242,8 +311,9 @@ export default function App() {
           />
         ) : (
           <ExploreView
-            nowPlayingTitle={playback.title}
-            nowPlayingCredit={playback.credit}
+            nowPlayingTitle={nowPlayingTitle}
+            nowPlayingCredit={nowPlayingCredit}
+            nowPlayingUrl={nowPlayingUrl}
             isPlaying={isPlaying}
             isMuted={isMuted}
             volume={volume}

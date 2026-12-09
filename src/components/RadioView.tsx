@@ -106,17 +106,25 @@ export const RadioView: React.FC<RadioViewProps> = ({
               <span className="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface truncate">
                 {nowPlayingTitle}
               </span>
-              <a
-                href={nowPlayingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-gutter-xs font-label text-label-sm text-light-primary dark:text-dark-primary underline decoration-light-primary dark:decoration-dark-primary underline-offset-4 hover:text-light-on-surface dark:hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm shrink-0"
-              >
-                <span>{nowPlayingCredit}</span>
-                <span className="material-symbols-outlined text-label-sm" aria-hidden="true">
-                  open_in_new
-                </span>
-              </a>
+              {nowPlayingCredit ? (
+                nowPlayingUrl ? (
+                  <a
+                    href={nowPlayingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-gutter-xs font-label text-label-sm text-light-primary dark:text-dark-primary underline decoration-light-primary dark:decoration-dark-primary underline-offset-4 hover:text-light-on-surface dark:hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm shrink-0"
+                  >
+                    <span>{nowPlayingCredit}</span>
+                    <span className="material-symbols-outlined text-label-sm" aria-hidden="true">
+                      open_in_new
+                    </span>
+                  </a>
+                ) : (
+                  <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {nowPlayingCredit}
+                  </span>
+                )
+              ) : null}
             </div>
           </div>
 

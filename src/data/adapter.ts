@@ -33,6 +33,7 @@ const EXPLORE_DATA_MAPPINGS: {
   moods: Record<string, MoodFilter>;
   professions: ProfessionFilter[];
   soundProfiles: Record<MoodFilter, SoundProfileKey>;
+  radioMoods: Record<SoundProfileKey, MoodFilter>;
   fallbackMood: MoodFilter;
   fallbackProfession: ProfessionFilter;
   fallbackLength: LengthFilter;
@@ -53,6 +54,14 @@ const EXPLORE_DATA_MAPPINGS: {
     'Flow State': 'flow-state',
     'Late Night': 'late-night',
   },
+  radioMoods: {
+    'deep-work': 'Deep Work',
+    'flow-state': 'Flow State',
+    'late-night': 'Late Night',
+    'software-dev': 'Deep Work',
+    'design-art': 'Flow State',
+    writing: 'Late Night',
+  },
   fallbackMood: 'Deep Work',
   fallbackProfession: 'Software Dev',
   fallbackLength: 'short',
@@ -68,6 +77,10 @@ function mapMood(mood: string): MoodFilter {
     EXPLORE_DATA_MAPPINGS.moods[mood.trim().toLowerCase()] ??
     EXPLORE_DATA_MAPPINGS.fallbackMood
   );
+}
+
+export function getRadioChannelMood(soundProfile: SoundProfileKey): MoodFilter {
+  return EXPLORE_DATA_MAPPINGS.radioMoods[soundProfile];
 }
 
 function mapLength(durationSeconds: number): LengthFilter {

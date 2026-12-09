@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   EXPLORE_CHANNELS,
   EXPLORE_TRACKS,
+  type ChannelTrack,
   type CreatorChannel,
   type FocusTrack,
   type LengthFilter,
@@ -16,8 +17,13 @@ interface ExploreViewProps {
   isPlaying: boolean;
   isMuted: boolean;
   volume: number;
-  onPlayTrack: (track: FocusTrack) => void;
-  onPlayChannelTrack: (title: string, channel: CreatorChannel) => void;
+  onPlayTrack: (track: FocusTrack, queue: FocusTrack[]) => void;
+  onPlayChannelTrack: (
+    track: ChannelTrack,
+    channel: CreatorChannel,
+    queue: ChannelTrack[]
+  ) => void;
+  nowPlayingUrl: string;
   onTogglePlay: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -49,6 +55,7 @@ const LENGTH_OPTIONS: Array<{ label: string; value: 'all' | LengthFilter }> = [
 export const ExploreView: React.FC<ExploreViewProps> = ({
   nowPlayingTitle,
   nowPlayingCredit,
+  nowPlayingUrl,
   isPlaying,
   isMuted,
   volume,
@@ -355,7 +362,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                     <div className="flex items-center gap-gutter-sm md:gap-gutter-md min-w-0">
                       <button
                         type="button"
-                        onClick={() => onPlayTrack(tr)}
+                        onClick={() => onPlayTrack(tr, filteredTracks)}
                         aria-label={`Play ${tr.title}`}
                         className={`inline-flex items-center justify-center w-11 h-11 rounded-full border transition-colors duration-state-change ease-state-change shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary ${
                           isCurrentTrack
@@ -425,34 +432,43 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           aria-label="Persistent mini player"
           className="pointer-events-auto max-w-5xl w-full mx-auto p-gutter-md md:px-gutter-lg md:py-gutter-md rounded-xl md:rounded-full bg-light-surface-container/95 dark:bg-dark-surface-container/95 backdrop-blur-md border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-sm md:gap-gutter-lg"
         >
-          <button
-            type="button"
-            onClick={onSwitchToRadio}
-            aria-label="Open radio turntable view"
-            className="flex flex-col gap-gutter-xs min-w-0 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm"
-          >
-            <div className="flex items-center gap-gutter-xs">
-              <span
-                className={`w-2 h-2 rounded-full shrink-0 transition-colors duration-state-change ${
-                  isPlaying
-                    ? 'bg-light-primary dark:bg-dark-primary'
-                    : 'bg-light-outline dark:bg-dark-outline'
-                }`}
-                aria-hidden="true"
-              />
-              <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase tracking-wider">
-                Now Playing
-              </span>
-            </div>
+          <div className="flex flex-col gap-gutter-xs min-w-0">
             <div className="flex flex-col md:flex-row md:items-center md:gap-gutter-sm min-w-0">
-              <span className="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface truncate">
-                {nowPlayingTitle}
-              </span>
-              <span className="font-label text-label-sm text-light-primary dark:text-dark-primary truncate">
-                {nowPlayingCredit}
-              </span>
+              <button
+                type="button"
+                onClick={onSwitchToRadio}
+                aria-label="Open radio turntable view"
+                className="flex flex-col gap-gutter-xs min-w-0 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm"
+              >
+                <span className="flex items-center gap-gutter-xs">
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 transition-colors duration-state-change ${
+                      isPlaying
+                        ? 'bg-light-primary dark:bg-dark-primary'
+                        : 'bg-light-outline dark:bg-dark-outline'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase tracking-wider">
+                    Now Playing
+                  </span>
+                </span>
+                <span className="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface truncate">
+                  {nowPlayingTitle}
+                </span>
+              </button>
+              {nowPlayingUrl ? (
+                <a
+                  href={nowPlayingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-label text-label-sm text-light-primary dark:text-dark-primary underline decoration-light-primary dark:decoration-dark-primary underline-offset-4 hover:text-light-on-surface dark:hover:text-dark-on-surface truncate"
+                >
+                  {nowPlayingCredit}
+                </a>
+              ) : null}
             </div>
-          </button>
+          </div>
 
           {/* Controls: Mobile (Play + Mute) / Desktop (Prev + Play + Next + Volume Slider) */}
           <div className="flex items-center gap-gutter-xs md:gap-gutter-md shrink-0">

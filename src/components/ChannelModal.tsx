@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import type { CreatorChannel } from '../data/catalog';
+import type { ChannelTrack, CreatorChannel } from '../data/catalog';
 
 interface ChannelAvatarProps {
   src: string;
@@ -48,7 +48,11 @@ interface ChannelModalProps {
   nowPlayingTitle: string;
   isPlaying: boolean;
   onClose: () => void;
-  onPlayTrack: (title: string, channel: CreatorChannel) => void;
+  onPlayTrack: (
+    track: ChannelTrack,
+    channel: CreatorChannel,
+    queue: ChannelTrack[]
+  ) => void;
 }
 
 export const ChannelModal: React.FC<ChannelModalProps> = ({
@@ -138,7 +142,7 @@ export const ChannelModal: React.FC<ChannelModalProps> = ({
             type="button"
             onClick={() => {
               if (channel.tracks.length > 0) {
-                onPlayTrack(channel.tracks[0].title, channel);
+                onPlayTrack(channel.tracks[0], channel, channel.tracks);
                 onClose();
               }
             }}
@@ -162,7 +166,7 @@ export const ChannelModal: React.FC<ChannelModalProps> = ({
               <button
                 key={tr.id}
                 type="button"
-                onClick={() => onPlayTrack(tr.title, channel)}
+                onClick={() => onPlayTrack(tr, channel, channel.tracks)}
                 className="w-full flex items-center justify-between gap-gutter-sm md:gap-gutter-md px-gutter-md py-gutter-sm min-h-[48px] text-left hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary"
               >
                 <span className="flex items-center gap-gutter-sm md:gap-gutter-md min-w-0">
