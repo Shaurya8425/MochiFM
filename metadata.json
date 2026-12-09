@@ -1,6 +1,0 @@
-{
-  "name": "MochiFM",
-  "description": "MochiFM — Focus Studio vintage vinyl radio player and curated focus music library for uninterrupted deep work.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

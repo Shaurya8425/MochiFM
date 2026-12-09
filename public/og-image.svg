@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#111015"/>
+  <circle cx="930" cy="315" r="205" fill="#1c1a22" stroke="#383442" stroke-width="4"/>
+  <circle cx="930" cy="315" r="175" fill="none" stroke="#302d3a" stroke-width="3"/>
+  <circle cx="930" cy="315" r="145" fill="none" stroke="#25232d" stroke-width="3"/>
+  <circle cx="930" cy="315" r="115" fill="none" stroke="#302d3a" stroke-width="3"/>
+  <circle cx="930" cy="315" r="76" fill="#e8a849"/>
+  <circle cx="930" cy="315" r="10" fill="#111015"/>
+  <text x="90" y="270" fill="#f3f0ea" font-family="Arial, sans-serif" font-size="82" font-weight="700">MochiFM</text>
+  <text x="96" y="340" fill="#e8a849" font-family="Arial, sans-serif" font-size="34">Focus Studio</text>
+  <text x="96" y="410" fill="#a8a3b3" font-family="Arial, sans-serif" font-size="26">Creator-powered radio, streamed from YouTube.</text>
+</svg>
