@@ -1,4 +1,4 @@
-import videosJson from './videos.json?raw';
+import { inferTrackMood } from './mood-mapping.js';
 import type {
   CreatorChannel,
   FocusTrack,
@@ -8,29 +8,28 @@ import type {
   SoundProfileKey,
 } from './catalog';
 
-interface VideosData {
+interface ChannelFileData {
   generatedAt: string;
-  channels: Array<{
+  channel: {
     name: string;
     handle: string;
     avatar: string;
     url: string;
     description: string;
     trackCount: number;
-  }>;
+    mood?: string;
+  };
   tracks: Array<{
     id: string;
     title: string;
     channelHandle: string;
     durationSeconds: number;
-    mood: string;
     professions: string[];
     thumbnail: string;
   }>;
 }
 
 const EXPLORE_DATA_MAPPINGS: {
-  moods: Record<string, MoodFilter>;
   professions: ProfessionFilter[];
   soundProfiles: Record<MoodFilter, SoundProfileKey>;
   radioMoods: Record<SoundProfileKey, MoodFilter>;
@@ -38,16 +37,6 @@ const EXPLORE_DATA_MAPPINGS: {
   fallbackProfession: ProfessionFilter;
   fallbackLength: LengthFilter;
 } = {
-  moods: {
-    chill: 'Late Night',
-    ambient: 'Late Night',
-    jazz: 'Late Night',
-    lofi: 'Deep Work',
-    study: 'Deep Work',
-    'deep focus': 'Deep Work',
-    upbeat: 'Flow State',
-    coding: 'Flow State',
-  },
   professions: ['Software Dev', 'Design & Art', 'Writing'],
   soundProfiles: {
     'Deep Work': 'deep-work',
@@ -70,18 +59,14 @@ const EXPLORE_DATA_MAPPINGS: {
 const BPM = 84;
 const BPM_LABEL = `${BPM} BPM`;
 const LONG_TRACK_THRESHOLD_SECONDS = 45 * 60;
-const videosData = JSON.parse(videosJson) as VideosData;
-
-function mapMood(mood: string): MoodFilter {
-  return (
-    EXPLORE_DATA_MAPPINGS.moods[mood.trim().toLowerCase()] ??
-    EXPLORE_DATA_MAPPINGS.fallbackMood
-  );
-}
-
-export function getRadioChannelMood(soundProfile: SoundProfileKey): MoodFilter {
-  return EXPLORE_DATA_MAPPINGS.radioMoods[soundProfile];
-}
+const channelFiles = Object.values(
+  import.meta.glob<ChannelFileData>('./channels/*.json', {
+    eager: true,
+    import: 'default',
+  })
+);
+const channelData = channelFiles.map((file) => file.channel);
+const tracksData = channelFiles.flatMap((file) => file.tracks);
 
 function mapLength(durationSeconds: number): LengthFilter {
   return durationSeconds >= LONG_TRACK_THRESHOLD_SECONDS ? 'long' : 'short';
@@ -98,6 +83,10 @@ function formatDuration(durationSeconds: number): string {
     return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
   }
   return `${String(totalMinutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+export function getRadioChannelMood(soundProfile: SoundProfileKey): MoodFilter {
+  return EXPLORE_DATA_MAPPINGS.radioMoods[soundProfile];
 }
 
 function professionForTrack(videoId: string): ProfessionFilter {
@@ -136,26 +125,25 @@ function mostCommon<T extends string>(values: T[], fallback: T): T {
   return commonValue;
 }
 
-const channelsByHandle = new Map(videosData.channels.map((channel) => [channel.handle, channel]));
-const tracksByHandle = new Map<string, VideosData['tracks']>();
+const channelsByHandle = new Map(channelData.map((channel) => [channel.handle, channel]));
+const tracksByHandle = new Map<string, typeof tracksData>();
 
-function getChannel(handle: string): VideosData['channels'][number] {
+function getChannel(handle: string): ChannelFileData['channel'] {
   const channel = channelsByHandle.get(handle);
   if (!channel) throw new Error(`Track data references unknown channel ${handle}.`);
   return channel;
 }
 
-for (const track of videosData.tracks) {
+for (const track of tracksData) {
   getChannel(track.channelHandle);
   const channelTracks = tracksByHandle.get(track.channelHandle) ?? [];
   channelTracks.push(track);
   tracksByHandle.set(track.channelHandle, channelTracks);
 }
 
-export const EXPLORE_TRACKS: FocusTrack[] = videosData.tracks.map((track) => {
+export const EXPLORE_TRACKS: FocusTrack[] = tracksData.map((track) => {
   const channel = getChannel(track.channelHandle);
-  const mood = mapMood(track.mood);
-  const length = mapLength(track.durationSeconds);
+  const mood = inferTrackMood(track.title, track.id, channel.mood);
 
   return {
     id: track.id,
@@ -164,7 +152,7 @@ export const EXPLORE_TRACKS: FocusTrack[] = videosData.tracks.map((track) => {
     channelUrl: channel.url,
     mood,
     profession: professionForTrack(track.id),
-    length,
+    length: mapLength(track.durationSeconds),
     bpm: BPM,
     bpmLabel: BPM_LABEL,
     duration: formatDuration(track.durationSeconds),
@@ -172,9 +160,11 @@ export const EXPLORE_TRACKS: FocusTrack[] = videosData.tracks.map((track) => {
   };
 });
 
-export const EXPLORE_CHANNELS: CreatorChannel[] = videosData.channels.map((channel) => {
+export const EXPLORE_CHANNELS: CreatorChannel[] = channelData.map((channel) => {
   const channelTracks = tracksByHandle.get(channel.handle) ?? [];
-  const moods = channelTracks.map((track) => mapMood(track.mood));
+  const moods = channelTracks.map((track) =>
+    inferTrackMood(track.title, track.id, channel.mood)
+  );
   const professions = channelTracks.map((track) => professionForTrack(track.id));
   const lengths = channelTracks.map((track) => mapLength(track.durationSeconds));
   const mood = mostCommon(moods, EXPLORE_DATA_MAPPINGS.fallbackMood);

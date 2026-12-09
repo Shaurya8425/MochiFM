@@ -1,10 +1,13 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inferTrackMood, UI_MOODS } from '../src/data/mood-mapping.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONFIG_PATH = path.join(ROOT, 'channels.config.json');
-const OUTPUT_PATH = path.join(ROOT, 'src', 'data', 'videos.json');
+const DATA_DIR = path.join(ROOT, 'src', 'data');
+const CHANNELS_DIR = path.join(DATA_DIR, 'channels');
+const INDEX_PATH = path.join(DATA_DIR, 'index.json');
 const YOUTUBE_API = 'https://www.googleapis.com/youtube/v3';
 const DEFAULT_PROFESSIONS = ['developer', 'designer', 'writer', 'student'];
 
@@ -77,7 +80,11 @@ function normalizeChannel(entry, index) {
   if (mood !== undefined && typeof mood !== 'string') {
     throw new Error(`Channel ${config.id}: mood must be a string.`);
   }
-  defaults.push(mood === undefined ? 'mood=inferred from each video title (fallback: chill)' : `mood=${mood}`);
+  defaults.push(
+    mood === undefined
+      ? 'mood=inferred from title (unmatched tracks use video-ID hash)'
+      : `mood=${mood}`
+  );
 
   console.log(
     `[config] ${config.id}: ${defaults.length ? `defaults applied: ${defaults.join('; ')}` : 'no defaults applied'}`
@@ -181,20 +188,6 @@ function parseDurationSeconds(duration) {
   return Number(days) * 86400 + Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
 }
 
-function inferMood(title) {
-  const text = title.toLowerCase();
-  const keywords = [
-    ['lofi', /\blo[\s-]?fi\b/],
-    ['jazz', /jazz/],
-    ['ambient', /ambient/],
-    ['deep focus', /\bdeep[\s-]+focus\b/],
-    ['study', /\bstudy\b/],
-    ['coding', /\bcoding\b|\bcode\b/],
-    ['upbeat', /\bupbeat\b/],
-  ];
-  return keywords.find(([, pattern]) => pattern.test(text))?.[0] ?? 'chill';
-}
-
 function incrementSkipped(summary, reason, count = 1) {
   summary.skipped[reason] = (summary.skipped[reason] ?? 0) + count;
 }
@@ -276,7 +269,6 @@ async function fetchChannelData(channel, summary) {
       title: upload.title,
       channelHandle: resolved.handle,
       durationSeconds,
-      mood: channel.mood ?? inferMood(upload.title),
       professions: [...channel.professions],
       thumbnail: upload.thumbnail || `https://i.ytimg.com/vi/${upload.id}/hqdefault.jpg`,
     });
@@ -284,6 +276,15 @@ async function fetchChannelData(channel, summary) {
 
   summary.channelsProcessed += 1;
   summary.tracksKept += tracks.length;
+  summary.channels.push({
+    name: resolved.name,
+    handle: resolved.handle,
+    tracks: tracks.length,
+  });
+  for (const track of tracks) {
+    const mood = inferTrackMood(track.title, track.id, channel.mood);
+    summary.tracksByMood[mood] += 1;
+  }
   console.log(`[channel] ${resolved.name} (${resolved.handle}): kept ${tracks.length} of ${uploads.length} uploads`);
   return {
     channel: {
@@ -293,6 +294,7 @@ async function fetchChannelData(channel, summary) {
       url: resolved.url,
       description: resolved.description,
       trackCount: tracks.length,
+      ...(channel.mood === undefined ? {} : { mood: channel.mood }),
     },
     tracks,
   };
@@ -311,6 +313,53 @@ function printSummary(summary) {
       console.log(`    ${reason}: ${count}`);
     }
   }
+  console.log('  Tracks per channel:');
+  if (summary.channels.length === 0) console.log('    None');
+  else {
+    for (const channel of summary.channels) {
+      console.log(`    ${channel.name} (${channel.handle}): ${channel.tracks}`);
+    }
+  }
+  console.log('  Tracks per mood:');
+  for (const mood of UI_MOODS) {
+    console.log(`    ${mood}: ${summary.tracksByMood[mood]}`);
+  }
+}
+
+function channelFileName(handle) {
+  const fileHandle = handle.replace(/^@/, '').replace(/[^A-Za-z0-9._-]/g, '_');
+  if (!fileHandle) throw new Error(`Cannot create a channel file for handle "${handle}".`);
+  return `${fileHandle}.json`;
+}
+
+async function writeChannelIndex() {
+  const fileNames = (await readdir(CHANNELS_DIR))
+    .filter((fileName) => fileName.toLowerCase().endsWith('.json'))
+    .sort();
+  const channels = [];
+
+  for (const fileName of fileNames) {
+    const filePath = path.join(CHANNELS_DIR, fileName);
+    const data = JSON.parse(await readFile(filePath, 'utf8'));
+    if (!data.channel || !Array.isArray(data.tracks)) {
+      throw new Error(`${path.relative(ROOT, filePath)} is not a valid channel data file.`);
+    }
+    channels.push({
+      file: fileName,
+      name: data.channel.name,
+      handle: data.channel.handle,
+      avatar: data.channel.avatar,
+      url: data.channel.url,
+      trackCount: data.tracks.length,
+    });
+  }
+
+  await writeFile(
+    INDEX_PATH,
+    `${JSON.stringify({ generatedAt: new Date().toISOString(), channels }, null, 2)}\n`,
+    'utf8'
+  );
+  return channels.length;
 }
 
 async function main() {
@@ -334,16 +383,38 @@ async function main() {
   channels = channels.filter((channel) => channel.enabled);
   if (options.onlyGranted) channels = channels.filter((channel) => channel.permission === 'granted');
 
-  const summary = { channelsProcessed: 0, channelErrors: 0, tracksKept: 0, skipped: {} };
-  const output = { generatedAt: new Date().toISOString(), channels: [], tracks: [] };
+  const summary = {
+    channelsProcessed: 0,
+    channelErrors: 0,
+    tracksKept: 0,
+    skipped: {},
+    channels: [],
+    tracksByMood: Object.fromEntries(UI_MOODS.map((mood) => [mood, 0])),
+  };
+  await mkdir(CHANNELS_DIR, { recursive: true });
   try {
     for (const channel of channels) {
       const result = await fetchChannelData(channel, summary);
       if (!result) continue;
-      output.channels.push(result.channel);
-      output.tracks.push(...result.tracks);
+      const fileName = channelFileName(result.channel.handle);
+      const filePath = path.join(CHANNELS_DIR, fileName);
+      await writeFile(
+        filePath,
+        `${JSON.stringify(
+          {
+            generatedAt: new Date().toISOString(),
+            channel: result.channel,
+            tracks: result.tracks,
+          },
+          null,
+          2
+        )}\n`,
+        'utf8'
+      );
+      console.log(`  Wrote ${path.relative(ROOT, filePath)}.`);
     }
   } catch (error) {
+    await writeChannelIndex();
     printSummary(summary);
     if (error instanceof YouTubeApiError && error.fatal) {
       console.error(`\nStopped: ${error.message}`);
@@ -353,10 +424,9 @@ async function main() {
     throw error;
   }
 
-  await mkdir(path.dirname(OUTPUT_PATH), { recursive: true });
-  await writeFile(OUTPUT_PATH, `${JSON.stringify(output, null, 2)}\n`, 'utf8');
+  const channelCount = await writeChannelIndex();
   printSummary(summary);
-  console.log(`\nWrote ${path.relative(ROOT, OUTPUT_PATH)}.`);
+  console.log(`\nWrote ${path.relative(ROOT, INDEX_PATH)} (${channelCount} channel files).`);
   if (summary.channelErrors > 0) process.exitCode = 1;
 }
 

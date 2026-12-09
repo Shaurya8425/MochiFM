@@ -1,3 +1,19 @@
 [
-  "@SoulTapesboombap"
+  {
+    "id": "@SoulTapesboombap",
+    "permission": "pending"
+  },
+  {
+    "id": "@isitsundayalready",
+    "permission": "pending"
+  },
+  {
+    "id": "@TomsJazzLounge",
+    "mood": "Late Night",
+    "permission": "pending"
+  },
+  {
+    "id": "@homealoneagain.",
+    "permission": "pending"
+  }
 ]
