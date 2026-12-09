@@ -18,7 +18,6 @@ import {
   loadExploreData,
 } from './data/adapter';
 
-const INITIAL_CHANNEL = RADIO_CHANNELS[0];
 const EMPTY_RADIO_MOOD_MESSAGE = 'No tracks yet for this mood';
 
 function isAppHomePath(pathname: string): boolean {
@@ -56,7 +55,7 @@ export default function App() {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [durationSeconds, setDurationSeconds] = useState(0);
   const [seekRequest, setSeekRequest] = useState({ id: 0, seconds: 0 });
-  const [activeRadioKey, setActiveRadioKey] = useState(INITIAL_CHANNEL.key);
+  const [activeRadioKey, setActiveRadioKey] = useState<string | null>(null);
   const [currentTrack, setCurrentTrack] = useState<FocusTrack | null>(null);
   const [playbackMessage, setPlaybackMessage] = useState<string | null>(null);
   const [playbackNotice, setPlaybackNotice] = useState<string | null>(null);
@@ -337,7 +336,7 @@ export default function App() {
       setRequestedPlayback(false);
     } else if (currentTrackRef.current) {
       requestPlay();
-    } else {
+    } else if (activeRadioKey) {
       handleSelectRadioChannel(activeRadioKey);
     }
   }, [activeRadioKey, handleSelectRadioChannel, isPlaying, requestPlay, setRequestedPlayback]);
@@ -481,18 +480,23 @@ export default function App() {
     [durationSeconds]
   );
 
-  const selectedRadio =
-    RADIO_CHANNELS.find((channel) => channel.key === activeRadioKey) ?? INITIAL_CHANNEL;
-  const selectedRadioMood = getRadioChannelMood(selectedRadio.soundProfile);
-  const radioEmptyMessage = catalogError
-    ? 'Could not load channel tracks.'
-    : catalogLoaded && !exploreTracks.some((track) => track.mood === selectedRadioMood)
-      ? EMPTY_RADIO_MOOD_MESSAGE
-      : null;
+  const selectedRadio = activeRadioKey
+    ? RADIO_CHANNELS.find((channel) => channel.key === activeRadioKey) ?? null
+    : null;
+  const selectedRadioMood = selectedRadio ? getRadioChannelMood(selectedRadio.soundProfile) : null;
+  const radioEmptyMessage = selectedRadio
+    ? catalogError
+      ? 'Could not load channel tracks.'
+      : catalogLoaded &&
+          selectedRadioMood &&
+          !exploreTracks.some((track) => track.mood === selectedRadioMood)
+        ? EMPTY_RADIO_MOOD_MESSAGE
+        : null
+    : null;
   const nowPlayingTitle = currentTrack?.title ?? playbackMessage ?? 'Choose a station or track';
   const nowPlayingCredit = currentTrack?.channel ?? '';
   const nowPlayingUrl = currentTrack?.channelUrl ?? '';
-  const vinylShortLabel = currentTrack?.mood.toUpperCase() ?? selectedRadio.shortLabel;
+  const vinylShortLabel = currentTrack?.mood.toUpperCase() ?? selectedRadio?.shortLabel ?? '';
   const isNotFoundPath = !isAppHomePath(window.location.pathname);
 
   if (isNotFoundPath) {
@@ -586,6 +590,7 @@ export default function App() {
           duration={durationSeconds}
           onSeek={handleSeek}
           onTogglePlay={handleTogglePlay}
+          canPlay={Boolean(currentTrack || activeRadioKey)}
           onPrev={handlePrev}
           onNext={handleNext}
           onVolumeChange={handleVolumeChange}

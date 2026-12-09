@@ -177,3 +177,10 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+.vinyl-tonearm {
+  transform-box: view-box;
+  transform-origin: 84px 36px;
+  transition: transform 600ms ease-in-out;
+}
+

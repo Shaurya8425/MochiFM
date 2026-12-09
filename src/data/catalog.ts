@@ -44,6 +44,7 @@ export interface FocusTrack {
   channelUrl: string;
   mood: MoodFilter;
   profession: ProfessionFilter;
+  professions?: ProfessionFilter[];
   length: LengthFilter;
   bpm: number;
   bpmLabel: string;

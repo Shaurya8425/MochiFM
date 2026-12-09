@@ -52,14 +52,12 @@ interface LoadedChannel {
 }
 
 const EXPLORE_DATA_MAPPINGS: {
-  professions: ProfessionFilter[];
   soundProfiles: Record<MoodFilter, SoundProfileKey>;
   radioMoods: Record<SoundProfileKey, MoodFilter>;
   fallbackMood: MoodFilter;
   fallbackProfession: ProfessionFilter;
   fallbackLength: LengthFilter;
 } = {
-  professions: ['Software Dev', 'Design & Art', 'Writing'],
   soundProfiles: {
     'Deep Work': 'deep-work',
     'Flow State': 'flow-state',
@@ -77,6 +75,20 @@ const EXPLORE_DATA_MAPPINGS: {
   fallbackProfession: 'Software Dev',
   fallbackLength: 'short',
 };
+
+const MOOD_PROFESSIONS: Record<ProfessionFilter, readonly MoodFilter[]> = {
+  'Software Dev': ['Deep Work', 'Flow State', 'Late Night'],
+  'Design & Art': ['Flow State', 'Late Night'],
+  Writing: ['Deep Work', 'Late Night'],
+};
+
+const PROFESSION_TITLE_KEYWORDS: Record<ProfessionFilter, readonly string[]> = {
+  'Software Dev': ['code', 'dev', 'programming'],
+  'Design & Art': ['design', 'art', 'creative', 'draw'],
+  Writing: ['write', 'writing', 'study', 'read', 'essay'],
+};
+
+const EXPLORE_PROFESSIONS: ProfessionFilter[] = ['Software Dev', 'Design & Art', 'Writing'];
 
 const BPM = 84;
 const BPM_LABEL = `${BPM} BPM`;
@@ -119,14 +131,20 @@ function formatDuration(durationSeconds: number): string {
   return `${String(totalMinutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
-function professionForTrack(videoId: string): ProfessionFilter {
-  let hash = 2166136261;
-  for (let index = 0; index < videoId.length; index += 1) {
-    hash ^= videoId.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
+function professionsForTrack(title: string, mood: MoodFilter): ProfessionFilter[] {
+  const titleWords = new Set(title.toLowerCase().match(/[a-z0-9]+/g) ?? []);
+  const professions = EXPLORE_PROFESSIONS.filter((profession) =>
+    MOOD_PROFESSIONS[profession].includes(mood)
+  );
+
+  for (const profession of EXPLORE_PROFESSIONS) {
+    const titleMatches = PROFESSION_TITLE_KEYWORDS[profession].some((keyword) =>
+      titleWords.has(keyword)
+    );
+    if (titleMatches && !professions.includes(profession)) professions.push(profession);
   }
-  const professionIndex = (hash >>> 0) % EXPLORE_DATA_MAPPINGS.professions.length;
-  return EXPLORE_DATA_MAPPINGS.professions[professionIndex];
+
+  return professions;
 }
 
 function initialsForChannel(name: string): string {
@@ -175,13 +193,15 @@ export function mapChannelFile(file: ChannelFileData): LoadedChannel | null {
       track.id,
       file.channel.mood ?? configuredMoodFor(handle)
     );
+    const professions = professionsForTrack(track.title, mood);
     return {
       id: track.id,
       title: track.title,
       channel: file.channel.name,
       channelUrl: file.channel.url,
       mood,
-      profession: professionForTrack(track.id),
+      profession: professions[0] ?? EXPLORE_DATA_MAPPINGS.fallbackProfession,
+      professions,
       length: mapLength(track.durationSeconds),
       bpm: BPM,
       bpmLabel: BPM_LABEL,

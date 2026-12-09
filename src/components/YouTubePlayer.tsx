@@ -31,6 +31,9 @@ interface YouTubeIframeApi {
       videoId: string;
       playerVars: {
         controls: 0;
+        disablekb: 1;
+        fs: 0;
+        iv_load_policy: 3;
         playsinline: 1;
         rel: 0;
       };
@@ -159,8 +162,6 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
     onAutoplayBlocked,
     onError,
   });
-  const [apiReady, setApiReady] = useState(false);
-  const [apiLoading, setApiLoading] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
   useEffect(() => {
@@ -206,7 +207,24 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
 
   useEffect(() => {
     const player = playerRef.current;
-    if (!playRequested || !videoId) {
+    if (!videoId) {
+      if (player || initializingRef.current || playerReadyTimeoutRef.current !== null) {
+        stopTimePolling();
+        if (playerReadyTimeoutRef.current !== null) {
+          window.clearTimeout(playerReadyTimeoutRef.current);
+          playerReadyTimeoutRef.current = null;
+        }
+        playerRef.current = null;
+        playerReadyRef.current = false;
+        initializingRef.current = false;
+        loadedVideoIdRef.current = null;
+        player?.destroy();
+        latestPropsRef.current.onTimeUpdate(0, 0);
+      }
+      return;
+    }
+
+    if (!playRequested) {
       if (playerReadyRef.current && player) player.pauseVideo();
       return;
     }
@@ -228,20 +246,20 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
 
     if (initializingRef.current) return;
     initializingRef.current = true;
-    setApiLoading(true);
 
     void loadYouTubeIframeApi()
       .then((api) => {
-        if (!mountRef.current) return;
+        if (!mountRef.current) {
+          initializingRef.current = false;
+          return;
+        }
         if (playerRef.current) {
           initializingRef.current = false;
-          setApiLoading(false);
           return;
         }
         const initialVideoId = latestPropsRef.current.videoId;
         if (!initialVideoId) {
           initializingRef.current = false;
-          setApiLoading(false);
           return;
         }
 
@@ -252,6 +270,9 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
           videoId: initialVideoId,
           playerVars: {
             controls: 0,
+            disablekb: 1,
+            fs: 0,
+            iv_load_policy: 3,
             playsinline: 1,
             rel: 0,
           },
@@ -271,8 +292,6 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
               iframe.style.width = '100%';
               iframe.style.height = '100%';
               iframe.style.display = 'block';
-              setApiReady(true);
-              setApiLoading(false);
 
               const current = latestPropsRef.current;
               event.target.setVolume(current.volume);
@@ -341,7 +360,6 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
           playerReadyTimeoutRef.current = null;
           playerRef.current = null;
           initializingRef.current = false;
-          setApiLoading(false);
           instance.destroy();
           latestPropsRef.current.onError(
             new Error('Timed out while connecting to the YouTube player.'),
@@ -351,7 +369,6 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
       })
       .catch((error: unknown) => {
         initializingRef.current = false;
-        setApiLoading(false);
         latestPropsRef.current.onError(
           error instanceof Error ? error : new Error('Could not initialize the YouTube player.'),
           true
@@ -389,39 +406,43 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
   );
 
   return (
-    <section
-      aria-label="YouTube video player"
-      className="relative isolate mx-auto aspect-video w-full min-w-[200px] max-w-[360px] overflow-hidden rounded-xl border border-light-outline-variant bg-light-surface-container/90 dark:border-dark-outline-variant dark:bg-dark-surface-container/90 lg:min-w-[320px] lg:max-w-none lg:flex-[0_1_583px] xl:flex-[0_1_604px]"
-    >
-      <div className="absolute inset-0 bg-black">
-        <div ref={mountRef} className="absolute inset-0" />
-        {!apiReady && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-gutter-xs bg-dark-surface text-center text-dark-on-surface">
-            <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-              smart_display
-            </span>
-            <span className="font-label text-label-md">
-              {apiLoading ? 'Connecting to YouTube…' : emptyMessage}
+    <div className="mx-auto w-full min-w-[200px] max-w-[360px] lg:min-w-[320px] lg:max-w-none lg:flex-[0_1_583px] xl:flex-[0_1_604px]">
+      <section
+        aria-label={videoId ? 'YouTube video player' : emptyMessage}
+        className="relative aspect-video w-full border border-light-outline-variant bg-light-surface-container dark:border-dark-outline-variant dark:bg-dark-surface-container"
+      >
+        {videoId ? (
+          <div ref={mountRef} className="absolute inset-0" />
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center bg-light-surface-container px-gutter-lg text-center text-light-on-surface dark:bg-dark-surface-container dark:text-dark-on-surface">
+            <span className="font-headline text-title-lg font-bold">
+              Pick a station or track to start
             </span>
           </div>
         )}
-      </div>
-      {autoplayBlocked && (
-        <p
-          role="status"
-          className="absolute inset-x-gutter-sm bottom-12 rounded-lg bg-black/85 px-gutter-sm py-gutter-xs text-center font-label text-label-sm text-white"
-        >
-          Playback was blocked. Press Play again to start.
-        </p>
+      </section>
+      {(videoId || autoplayBlocked) && (
+        <div className="mt-gutter-xs flex min-h-4 items-center justify-between gap-gutter-sm">
+          {autoplayBlocked ? (
+            <p role="status" className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Playback was blocked. Press Play again to start.
+            </p>
+          ) : (
+            <span />
+          )}
+          {videoId && (
+            <a
+              href={`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Open ${title || 'video'} on YouTube`}
+              className="shrink-0 font-label text-label-sm text-light-on-surface-variant underline decoration-light-outline-variant underline-offset-2 transition-colors hover:text-light-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary dark:text-dark-on-surface-variant dark:decoration-dark-outline-variant dark:hover:text-dark-primary dark:focus-visible:outline-dark-primary"
+            >
+              YouTube
+            </a>
+          )}
+        </div>
       )}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-gutter-sm bg-gradient-to-t from-black/90 via-black/60 to-transparent px-gutter-md pb-gutter-sm pt-gutter-lg text-white">
-        <span className="shrink-0 font-label text-label-sm text-white/80">
-          YouTube
-        </span>
-        <span className="min-w-0 truncate text-right font-label text-label-sm text-white" title={title}>
-          {title}
-        </span>
-      </div>
-    </section>
+    </div>
   );
 };

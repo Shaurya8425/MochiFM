@@ -3,7 +3,7 @@ import { RADIO_CHANNELS } from '../data/radio-channels';
 import { VinylTurntable } from './VinylTurntable';
 
 interface RadioViewProps {
-  activeChannelKey: string;
+  activeChannelKey: string | null;
   vinylShortLabel: string;
   isPlaying: boolean;
   emptyMessage: string | null;

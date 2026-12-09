@@ -11,6 +11,7 @@ interface PlaybackBarProps {
   volume: number;
   currentTime: number;
   duration: number;
+  canPlay: boolean;
   onSeek: (seconds: number) => void;
   onTogglePlay: () => void;
   onPrev: () => void;
@@ -29,6 +30,7 @@ export const PlaybackBar: React.FC<PlaybackBarProps> = ({
   volume,
   currentTime,
   duration,
+  canPlay,
   onSeek,
   onTogglePlay,
   onPrev,
@@ -100,8 +102,9 @@ export const PlaybackBar: React.FC<PlaybackBarProps> = ({
           <button
             type="button"
             onClick={onTogglePlay}
+            disabled={!canPlay}
             aria-label={isPlaying ? 'Pause stream' : 'Play stream'}
-            className="inline-flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-full bg-light-primary text-light-on-primary transition-transform duration-state-change ease-state-change hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-on-surface dark:bg-dark-primary dark:text-dark-on-primary dark:focus-visible:ring-dark-on-surface"
+            className="inline-flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-full bg-light-primary text-light-on-primary transition-transform duration-state-change ease-state-change hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-on-surface disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100 disabled:active:scale-100 dark:bg-dark-primary dark:text-dark-on-primary dark:focus-visible:ring-dark-on-surface"
           >
             <span
               className="material-symbols-outlined material-symbols-filled text-headline-md"

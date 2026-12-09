@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   type ChannelTrack,
   type CreatorChannel,
@@ -47,6 +47,14 @@ const LENGTH_OPTIONS: Array<{ label: string; value: 'all' | LengthFilter }> = [
 
 const TRACKS_PER_PAGE = 24;
 
+function trackMatchesProfession(track: FocusTrack, profession: ProfessionFilter): boolean {
+  return track.professions?.includes(profession) ?? track.profession === profession;
+}
+
+function trackMatchesQuery(track: FocusTrack, query: string): boolean {
+  return `${track.title} ${track.channel}`.toLowerCase().includes(query);
+}
+
 export const ExploreView: React.FC<ExploreViewProps> = ({
   channels,
   tracks,
@@ -65,9 +73,25 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   const [modalChannel, setModalChannel] = useState<CreatorChannel | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
 
-  useEffect(() => {
+  const changeSearchQuery = (query: string) => {
+    setSearchQuery(query);
     setCurrentPage(1);
-  }, [searchQuery, moodFilter, professionFilter, lengthFilter]);
+  };
+
+  const changeMoodFilter = (filter: 'all' | MoodFilter) => {
+    setMoodFilter(filter);
+    setCurrentPage(1);
+  };
+
+  const changeProfessionFilter = (filter: 'all' | ProfessionFilter) => {
+    setProfessionFilter(filter);
+    setCurrentPage(1);
+  };
+
+  const changeLengthFilter = (filter: 'all' | LengthFilter) => {
+    setLengthFilter(filter);
+    setCurrentPage(1);
+  };
 
   const isAllActive =
     moodFilter === 'all' && professionFilter === 'all' && lengthFilter === 'all';
@@ -77,41 +101,93 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
     setMoodFilter('all');
     setProfessionFilter('all');
     setLengthFilter('all');
+    setCurrentPage(1);
   };
 
   const closeChannelModal = useCallback(() => setModalChannel(null), []);
 
-  const filteredChannels = useMemo(() => {
-    if (isLoading || loadError) return [];
-    const q = searchQuery.trim().toLowerCase();
-    return channels.filter((ch) => {
-      const matchMood = moodFilter === 'all' || ch.mood === moodFilter;
-      const matchProf = professionFilter === 'all' || ch.profession === professionFilter;
-      const matchLen = lengthFilter === 'all' || ch.length === lengthFilter;
-      const text = `${ch.name} ${ch.countLabel} ${ch.mood} ${ch.profession} ${ch.tracks
-        .map((t) => t.title)
-        .join(' ')}`.toLowerCase();
-      const matchQuery = !q || text.includes(q);
-      return matchMood && matchProf && matchLen && matchQuery;
-    });
-  }, [channels, searchQuery, moodFilter, professionFilter, lengthFilter, isLoading, loadError]);
-
+  const normalizedSearch = searchQuery.trim().toLowerCase();
   const filteredTracks = useMemo(() => {
     if (isLoading || loadError) return [];
-    const q = searchQuery.trim().toLowerCase();
     return tracks.filter((tr) => {
       const matchMood = moodFilter === 'all' || tr.mood === moodFilter;
-      const matchProf = professionFilter === 'all' || tr.profession === professionFilter;
+      const matchProf =
+        professionFilter === 'all' || trackMatchesProfession(tr, professionFilter);
       const matchLen = lengthFilter === 'all' || tr.length === lengthFilter;
-      const text = `${tr.title} ${tr.channel} ${tr.mood} ${tr.profession}`.toLowerCase();
-      const matchQuery = !q || text.includes(q);
+      const matchQuery = !normalizedSearch || trackMatchesQuery(tr, normalizedSearch);
       return matchMood && matchProf && matchLen && matchQuery;
     });
-  }, [tracks, searchQuery, moodFilter, professionFilter, lengthFilter, isLoading, loadError]);
+  }, [
+    tracks,
+    normalizedSearch,
+    moodFilter,
+    professionFilter,
+    lengthFilter,
+    isLoading,
+    loadError,
+  ]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredTracks.length / TRACKS_PER_PAGE));
+  const closestTracks = useMemo(() => {
+    if (filteredTracks.length > 0 || !normalizedSearch || isLoading || loadError) return [];
+    return tracks.filter(
+      (track) =>
+        (moodFilter === 'all' || track.mood === moodFilter) &&
+        trackMatchesQuery(track, normalizedSearch)
+    );
+  }, [tracks, filteredTracks.length, normalizedSearch, moodFilter, isLoading, loadError]);
+  const usingClosestMatches = filteredTracks.length === 0 && closestTracks.length > 0;
+  const displayedTracks = usingClosestMatches ? closestTracks : filteredTracks;
+
+  const moodCounts = useMemo(() => {
+    const candidates = tracks.filter(
+      (track) =>
+        (professionFilter === 'all' || trackMatchesProfession(track, professionFilter)) &&
+        (lengthFilter === 'all' || track.length === lengthFilter) &&
+        (!normalizedSearch || trackMatchesQuery(track, normalizedSearch))
+    );
+    return new Map(
+      MOOD_OPTIONS.map(({ value }) => [
+        value,
+        value === 'all'
+          ? candidates.length
+          : candidates.filter((track) => track.mood === value).length,
+      ])
+    );
+  }, [tracks, professionFilter, lengthFilter, normalizedSearch]);
+
+  const professionCounts = useMemo(() => {
+    const candidates = tracks.filter(
+      (track) =>
+        (moodFilter === 'all' || track.mood === moodFilter) &&
+        (lengthFilter === 'all' || track.length === lengthFilter) &&
+        (!normalizedSearch || trackMatchesQuery(track, normalizedSearch))
+    );
+    return new Map(
+      PROFESSION_OPTIONS.map(({ value }) => [
+        value,
+        value === 'all'
+          ? candidates.length
+          : candidates.filter((track) => trackMatchesProfession(track, value)).length,
+      ])
+    );
+  }, [tracks, moodFilter, lengthFilter, normalizedSearch]);
+
+  const matchingTrackCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const track of displayedTracks) {
+      counts.set(track.channelUrl, (counts.get(track.channelUrl) ?? 0) + 1);
+    }
+    return counts;
+  }, [displayedTracks]);
+
+  const filteredChannels = useMemo(
+    () => channels.filter((channel) => matchingTrackCounts.has(channel.youtube)),
+    [channels, matchingTrackCounts]
+  );
+
+  const totalPages = Math.max(1, Math.ceil(displayedTracks.length / TRACKS_PER_PAGE));
   const activePage = Math.min(currentPage, totalPages);
-  const visibleTracks = filteredTracks.slice(
+  const visibleTracks = displayedTracks.slice(
     (activePage - 1) * TRACKS_PER_PAGE,
     activePage * TRACKS_PER_PAGE
   );
@@ -152,7 +228,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
               <input
                 type="search"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => changeSearchQuery(e.target.value)}
                 placeholder="Search mixes, tracks, or channels..."
                 aria-label="Search mixes, tracks, or channels"
                 className="w-full min-h-[44px] pl-11 pr-gutter-md py-gutter-sm rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary focus:border-light-primary dark:focus:border-dark-primary"
@@ -172,33 +248,37 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
               onClick={resetFilters}
               className={chipClass(isAllActive)}
             >
-              All
+              All ({tracks.length})
             </button>
             {MOOD_OPTIONS.filter((o) => o.value !== 'all').map((opt) => {
               const active = moodFilter === opt.value;
+              const count = moodCounts.get(opt.value) ?? 0;
               return (
                 <button
                   key={opt.value}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setMoodFilter(active ? 'all' : opt.value)}
-                  className={chipClass(active)}
+                  disabled={count === 0}
+                  onClick={() => changeMoodFilter(active ? 'all' : opt.value)}
+                  className={`${chipClass(active)} disabled:cursor-not-allowed disabled:opacity-50`}
                 >
-                  {opt.label}
+                  {opt.label} ({count})
                 </button>
               );
             })}
             {PROFESSION_OPTIONS.filter((o) => o.value !== 'all').map((opt) => {
               const active = professionFilter === opt.value;
+              const count = professionCounts.get(opt.value) ?? 0;
               return (
                 <button
                   key={opt.value}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setProfessionFilter(active ? 'all' : opt.value)}
-                  className={chipClass(active)}
+                  disabled={count === 0}
+                  onClick={() => changeProfessionFilter(active ? 'all' : opt.value)}
+                  className={`${chipClass(active)} disabled:cursor-not-allowed disabled:opacity-50`}
                 >
-                  {opt.label}
+                  {opt.label} ({count})
                 </button>
               );
             })}
@@ -209,7 +289,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                   key={opt.value}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setLengthFilter(active ? 'all' : opt.value)}
+                  onClick={() => changeLengthFilter(active ? 'all' : opt.value)}
                   className={chipClass(active)}
                 >
                   {opt.label}
@@ -227,15 +307,17 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
               </span>
               {MOOD_OPTIONS.map((opt) => {
                 const active = moodFilter === opt.value;
+                const count = moodCounts.get(opt.value) ?? 0;
                 return (
                   <button
                     key={opt.value}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setMoodFilter(opt.value)}
-                    className={chipClass(active)}
+                    disabled={count === 0}
+                    onClick={() => changeMoodFilter(opt.value)}
+                    className={`${chipClass(active)} disabled:cursor-not-allowed disabled:opacity-50`}
                   >
-                    {opt.label}
+                    {opt.label} ({count})
                   </button>
                 );
               })}
@@ -248,15 +330,17 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
               </span>
               {PROFESSION_OPTIONS.map((opt) => {
                 const active = professionFilter === opt.value;
+                const count = professionCounts.get(opt.value) ?? 0;
                 return (
                   <button
                     key={opt.value}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setProfessionFilter(opt.value)}
-                    className={chipClass(active)}
+                    disabled={count === 0}
+                    onClick={() => changeProfessionFilter(opt.value)}
+                    className={`${chipClass(active)} disabled:cursor-not-allowed disabled:opacity-50`}
                   >
-                    {opt.label}
+                    {opt.label} ({count})
                   </button>
                 );
               })}
@@ -274,7 +358,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                     key={opt.value}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setLengthFilter(opt.value)}
+                    onClick={() => changeLengthFilter(opt.value)}
                     className={chipClass(active)}
                   >
                     {opt.label}
@@ -323,7 +407,8 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                       {ch.name}
                     </h3>
                     <span className="font-mono text-mono-md text-light-primary dark:text-dark-primary tabular-nums">
-                      {ch.countLabel}
+                      {matchingTrackCounts.get(ch.youtube) ?? 0} matching{' '}
+                      {(matchingTrackCounts.get(ch.youtube) ?? 0) === 1 ? 'track' : 'tracks'}
                     </span>
                   </div>
                 </article>
@@ -366,60 +451,78 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
               Tracks
             </h2>
             <span className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-              {filteredTracks.length} {filteredTracks.length === 1 ? 'track' : 'tracks'}
+              {displayedTracks.length}{' '}
+              {usingClosestMatches
+                ? displayedTracks.length === 1
+                  ? 'closest track'
+                  : 'closest tracks'
+                : displayedTracks.length === 1
+                  ? 'track'
+                  : 'tracks'}
             </span>
           </div>
 
-          {filteredTracks.length > 0 ? (
-            <div className="flex flex-col divide-y divide-light-outline-variant dark:divide-dark-outline-variant rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden">
-              {visibleTracks.map((tr) => {
-                const isCurrentTrack = isPlaying && nowPlayingTitle === tr.title;
-                return (
-                  <div
-                    key={tr.id}
-                    className="flex items-center justify-between gap-gutter-sm md:gap-gutter-md p-gutter-sm md:px-gutter-md md:py-gutter-sm"
-                  >
-                    <div className="flex items-center gap-gutter-sm md:gap-gutter-md min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => onPlayTrack(tr, filteredTracks)}
-                        aria-label={`Play ${tr.title}`}
-                        className={`inline-flex items-center justify-center w-11 h-11 rounded-full border transition-colors duration-state-change ease-state-change shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary ${
-                          isCurrentTrack
-                            ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-light-primary dark:border-dark-primary'
-                            : 'bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-primary dark:text-dark-primary border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-primary dark:hover:bg-dark-primary hover:text-light-on-primary dark:hover:text-dark-on-primary'
-                        }`}
-                      >
-                        <span
-                          className="material-symbols-outlined material-symbols-filled text-title-lg"
-                          aria-hidden="true"
+          {displayedTracks.length > 0 ? (
+            <>
+              {usingClosestMatches && (
+                <p
+                  role="status"
+                  className="rounded-lg border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface-variant"
+                >
+                  No exact matches. Showing closest matches for the selected mood and search;
+                  profession and length filters are ignored.
+                </p>
+              )}
+              <div className="flex flex-col divide-y divide-light-outline-variant dark:divide-dark-outline-variant rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden">
+                {visibleTracks.map((tr) => {
+                  const isCurrentTrack = isPlaying && nowPlayingTitle === tr.title;
+                  return (
+                    <div
+                      key={tr.id}
+                      className="flex items-center justify-between gap-gutter-sm md:gap-gutter-md p-gutter-sm md:px-gutter-md md:py-gutter-sm"
+                    >
+                      <div className="flex items-center gap-gutter-sm md:gap-gutter-md min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => onPlayTrack(tr, displayedTracks)}
+                          aria-label={`Play ${tr.title}`}
+                          className={`inline-flex items-center justify-center w-11 h-11 rounded-full border transition-colors duration-state-change ease-state-change shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary ${
+                            isCurrentTrack
+                              ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-light-primary dark:border-dark-primary'
+                              : 'bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-primary dark:text-dark-primary border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-primary dark:hover:bg-dark-primary hover:text-light-on-primary dark:hover:text-dark-on-primary'
+                          }`}
                         >
-                          {isCurrentTrack ? 'graphic_eq' : 'play_arrow'}
-                        </span>
-                      </button>
+                          <span
+                            className="material-symbols-outlined material-symbols-filled text-title-lg"
+                            aria-hidden="true"
+                          >
+                            {isCurrentTrack ? 'graphic_eq' : 'play_arrow'}
+                          </span>
+                        </button>
 
-                      <div className="flex flex-col min-w-0">
-                        <span className="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface truncate">
-                          {tr.title}
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface truncate">
+                            {tr.title}
+                          </span>
+                          <span className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                            {tr.channel}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-gutter-md shrink-0">
+                        <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm whitespace-nowrap">
+                          {tr.mood}
                         </span>
-                        <span className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                          {tr.channel}
+                        <span className="hidden md:inline font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                          {tr.duration}
                         </span>
                       </div>
                     </div>
-
-                    <div className="flex items-center gap-gutter-md shrink-0">
-                      <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm whitespace-nowrap">
-                        {tr.mood}
-                      </span>
-                      <span className="hidden md:inline font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                        {tr.duration}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            </>
           ) : (
             <div className="p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-center justify-center gap-gutter-sm text-center">
               <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -427,7 +530,9 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                   ? 'Loading channel tracks…'
                   : loadError
                     ? 'Channel tracks could not be loaded.'
-                    : 'No tracks match the current filters.'}
+                    : normalizedSearch
+                      ? `No tracks match "${searchQuery.trim()}" in the selected mood.`
+                      : 'No tracks match the current filters.'}
               </p>
               {loadError ? (
                 <button
@@ -449,7 +554,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             </div>
           )}
 
-          {filteredTracks.length > 0 && (
+          {displayedTracks.length > 0 && (
             <nav
               aria-label="Track pagination"
               className="flex items-center justify-center gap-gutter-md"

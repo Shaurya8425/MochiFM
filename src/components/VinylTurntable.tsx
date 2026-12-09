@@ -1,5 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 
+const ARM_PLAYING_DEG = 0;
+const ARM_RESTING_DEG = -30;
+
 interface VinylTurntableProps {
   isPlaying: boolean;
   labelShortTitle: string;
@@ -150,11 +153,11 @@ export const VinylTurntable: React.FC<VinylTurntableProps> = ({
         aria-hidden="true"
       >
         <g
-          className="transition-transform duration-surface-enter ease-surface-enter"
+          className="vinyl-tonearm"
           style={{
-            transformBox: 'view-box',
-            transformOrigin: '84px 36px',
-            transform: isPlaying ? 'rotate(0deg)' : 'rotate(-22deg)',
+            transform: isPlaying
+              ? `rotate(${ARM_PLAYING_DEG}deg)`
+              : `rotate(${ARM_RESTING_DEG}deg) translateY(-3px)`,
           }}
         >
           <circle cx="84" cy="36" r="18" fill="#25232D" stroke="#7E7A89" strokeWidth="1.5" />
