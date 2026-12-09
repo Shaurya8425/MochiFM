@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   EXPLORE_CHANNELS,
   EXPLORE_TRACKS,
@@ -13,23 +13,13 @@ import { ChannelAvatar, ChannelModal } from './ChannelModal';
 
 interface ExploreViewProps {
   nowPlayingTitle: string;
-  nowPlayingCredit: string;
   isPlaying: boolean;
-  isMuted: boolean;
-  volume: number;
   onPlayTrack: (track: FocusTrack, queue: FocusTrack[]) => void;
   onPlayChannelTrack: (
     track: ChannelTrack,
     channel: CreatorChannel,
     queue: ChannelTrack[]
   ) => void;
-  nowPlayingUrl: string;
-  onTogglePlay: () => void;
-  onPrev: () => void;
-  onNext: () => void;
-  onVolumeChange: (vol: number) => void;
-  onToggleMute: () => void;
-  onSwitchToRadio: () => void;
 }
 
 const MOOD_OPTIONS: Array<{ label: string; value: 'all' | MoodFilter }> = [
@@ -52,27 +42,24 @@ const LENGTH_OPTIONS: Array<{ label: string; value: 'all' | LengthFilter }> = [
   { label: '45m+', value: 'long' },
 ];
 
+const TRACKS_PER_PAGE = 24;
+
 export const ExploreView: React.FC<ExploreViewProps> = ({
   nowPlayingTitle,
-  nowPlayingCredit,
-  nowPlayingUrl,
   isPlaying,
-  isMuted,
-  volume,
   onPlayTrack,
   onPlayChannelTrack,
-  onTogglePlay,
-  onPrev,
-  onNext,
-  onVolumeChange,
-  onToggleMute,
-  onSwitchToRadio,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [moodFilter, setMoodFilter] = useState<'all' | MoodFilter>('all');
   const [professionFilter, setProfessionFilter] = useState<'all' | ProfessionFilter>('all');
   const [lengthFilter, setLengthFilter] = useState<'all' | LengthFilter>('all');
   const [modalChannel, setModalChannel] = useState<CreatorChannel | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, moodFilter, professionFilter, lengthFilter]);
 
   const isAllActive =
     moodFilter === 'all' && professionFilter === 'all' && lengthFilter === 'all';
@@ -83,6 +70,8 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
     setProfessionFilter('all');
     setLengthFilter('all');
   };
+
+  const closeChannelModal = useCallback(() => setModalChannel(null), []);
 
   const filteredChannels = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -109,6 +98,13 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       return matchMood && matchProf && matchLen && matchQuery;
     });
   }, [searchQuery, moodFilter, professionFilter, lengthFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredTracks.length / TRACKS_PER_PAGE));
+  const activePage = Math.min(currentPage, totalPages);
+  const visibleTracks = filteredTracks.slice(
+    (activePage - 1) * TRACKS_PER_PAGE,
+    activePage * TRACKS_PER_PAGE
+  );
 
   const chipClass = (active: boolean) =>
     `shrink-0 inline-flex items-center min-h-[36px] px-gutter-md py-gutter-xs rounded-full font-label text-label-md transition-colors duration-state-change ease-state-change whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary ${
@@ -352,7 +348,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
 
           {filteredTracks.length > 0 ? (
             <div className="flex flex-col divide-y divide-light-outline-variant dark:divide-dark-outline-variant rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden">
-              {filteredTracks.map((tr) => {
+              {visibleTracks.map((tr) => {
                 const isCurrentTrack = isPlaying && nowPlayingTitle === tr.title;
                 return (
                   <div
@@ -414,6 +410,38 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
               </button>
             </div>
           )}
+
+          {filteredTracks.length > 0 && (
+            <nav
+              aria-label="Track pagination"
+              className="flex items-center justify-center gap-gutter-md"
+            >
+              <button
+                type="button"
+                onClick={() => setCurrentPage(activePage - 1)}
+                disabled={activePage <= 1}
+                aria-label="Previous page"
+                className="inline-flex min-h-[40px] items-center justify-center rounded-full border border-light-outline-variant bg-light-surface-container-high px-gutter-md py-gutter-xs font-label text-label-md text-light-on-surface transition-colors hover:text-light-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-outline-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface dark:hover:text-dark-primary"
+              >
+                Previous
+              </button>
+              <span
+                aria-live="polite"
+                className="min-w-[5rem] text-center font-mono text-mono-md tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant"
+              >
+                Page {activePage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setCurrentPage(activePage + 1)}
+                disabled={activePage >= totalPages}
+                aria-label="Next page"
+                className="inline-flex min-h-[40px] items-center justify-center rounded-full border border-light-outline-variant bg-light-surface-container-high px-gutter-md py-gutter-xs font-label text-label-md text-light-on-surface transition-colors hover:text-light-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-outline-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface dark:hover:text-dark-primary"
+              >
+                Next
+              </button>
+            </nav>
+          )}
         </section>
       </main>
 
@@ -422,132 +450,10 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
         channel={modalChannel}
         nowPlayingTitle={nowPlayingTitle}
         isPlaying={isPlaying}
-        onClose={() => setModalChannel(null)}
+        onClose={closeChannelModal}
         onPlayTrack={onPlayChannelTrack}
       />
 
-      {/* Persistent Floating Mini Player */}
-      <div className="relative z-20 mt-auto w-full">
-        <nav
-          aria-label="Persistent mini player"
-          className="pointer-events-auto max-w-5xl w-full mx-auto p-gutter-md md:px-gutter-lg md:py-gutter-md rounded-xl md:rounded-full bg-light-surface-container/95 dark:bg-dark-surface-container/95 backdrop-blur-md border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-sm md:gap-gutter-lg"
-        >
-          <div className="flex flex-col gap-gutter-xs min-w-0">
-            <div className="flex flex-col md:flex-row md:items-center md:gap-gutter-sm min-w-0">
-              <button
-                type="button"
-                onClick={onSwitchToRadio}
-                aria-label="Open radio turntable view"
-                className="flex flex-col gap-gutter-xs min-w-0 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm"
-              >
-                <span className="flex items-center gap-gutter-xs">
-                  <span
-                    className={`w-2 h-2 rounded-full shrink-0 transition-colors duration-state-change ${
-                      isPlaying
-                        ? 'bg-light-primary dark:bg-dark-primary'
-                        : 'bg-light-outline dark:bg-dark-outline'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase tracking-wider">
-                    Now Playing
-                  </span>
-                </span>
-                <span className="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface truncate">
-                  {nowPlayingTitle}
-                </span>
-              </button>
-              {nowPlayingUrl ? (
-                <a
-                  href={nowPlayingUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-label text-label-sm text-light-primary dark:text-dark-primary underline decoration-light-primary dark:decoration-dark-primary underline-offset-4 hover:text-light-on-surface dark:hover:text-dark-on-surface truncate"
-                >
-                  {nowPlayingCredit}
-                </a>
-              ) : null}
-            </div>
-          </div>
-
-          {/* Controls: Mobile (Play + Mute) / Desktop (Prev + Play + Next + Volume Slider) */}
-          <div className="flex items-center gap-gutter-xs md:gap-gutter-md shrink-0">
-            <button
-              type="button"
-              onClick={onPrev}
-              aria-label="Previous track"
-              className="hidden md:inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:text-light-primary dark:hover:text-dark-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary"
-            >
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                skip_previous
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onTogglePlay}
-              aria-label={isPlaying ? 'Pause stream' : 'Play stream'}
-              className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary transition-transform duration-state-change ease-state-change md:hover:scale-105 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-on-surface dark:focus-visible:ring-dark-on-surface"
-            >
-              <span
-                className="material-symbols-outlined material-symbols-filled text-headline-md"
-                aria-hidden="true"
-              >
-                {isPlaying ? 'pause' : 'play_arrow'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onNext}
-              aria-label="Next track"
-              className="hidden md:inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:text-light-primary dark:hover:text-dark-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary"
-            >
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                skip_next
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onToggleMute}
-              aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
-              className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-primary dark:text-dark-primary border border-light-outline-variant dark:border-dark-outline-variant active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary"
-            >
-              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                {isMuted ? 'volume_off' : 'volume_up'}
-              </span>
-            </button>
-          </div>
-
-          <label className="hidden md:inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant shrink-0">
-            <button
-              type="button"
-              onClick={onToggleMute}
-              aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
-              className="inline-flex items-center justify-center text-light-primary dark:text-dark-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-full"
-            >
-              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                {isMuted || volume === 0 ? 'volume_off' : 'volume_up'}
-              </span>
-            </button>
-            <span className="sr-only">Volume</span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={isMuted ? 0 : volume}
-              step={1}
-              onChange={(e) => onVolumeChange(Number(e.target.value))}
-              aria-label="Volume"
-              className="w-24 h-2 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest accent-vinyl-amber cursor-pointer"
-            />
-            <span className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums w-9 text-right">
-              {isMuted ? '0%' : `${volume}%`}
-            </span>
-          </label>
-        </nav>
-      </div>
     </>
   );
 };

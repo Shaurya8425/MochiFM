@@ -64,13 +64,23 @@ export const ChannelModal: React.FC<ChannelModalProps> = ({
 }) => {
   useEffect(() => {
     if (!channel) return;
+
+    const bodyOverflow = document.body.style.overflow;
+    const documentOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = bodyOverflow;
+      document.documentElement.style.overflow = documentOverflow;
+    };
   }, [channel, onClose]);
 
   if (!channel) return null;
@@ -159,7 +169,7 @@ export const ChannelModal: React.FC<ChannelModalProps> = ({
         </div>
 
         {/* Tracklist Rows */}
-        <div className="flex flex-col divide-y divide-light-outline-variant dark:divide-dark-outline-variant rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden">
+        <div className="flex max-h-[320px] flex-col divide-y divide-light-outline-variant overflow-y-auto overscroll-contain rounded-lg border border-light-outline-variant bg-light-surface-container-low dark:divide-dark-outline-variant dark:border-dark-outline-variant dark:bg-dark-surface-container-low">
           {channel.tracks.map((tr, idx) => {
             const isCurrent = isPlaying && nowPlayingTitle === tr.title;
             return (

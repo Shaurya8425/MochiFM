@@ -10,6 +10,9 @@ interface YouTubePlayerInstance {
   mute: () => void;
   unMute: () => void;
   getIframe: () => HTMLIFrameElement;
+  getCurrentTime: () => number;
+  getDuration: () => number;
+  seekTo: (seconds: number, allowSeekAhead: boolean) => void;
 }
 
 interface YouTubePlayerEvent {
@@ -40,7 +43,9 @@ interface YouTubeIframeApi {
   ) => YouTubePlayerInstance;
   PlayerState: {
     ENDED: number;
+    PAUSED: number;
     PLAYING: number;
+    CUED: number;
   };
 }
 
@@ -60,6 +65,8 @@ interface YouTubePlayerProps {
   isMuted: boolean;
   emptyMessage: string;
   onPlayingChange: (isPlaying: boolean) => void;
+  onTimeUpdate: (currentTime: number, duration: number) => void;
+  seekRequest: { id: number; seconds: number };
   onEnded: () => void;
   onError: (error: Error, fatal: boolean) => void;
 }
@@ -125,6 +132,8 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
   isMuted,
   emptyMessage,
   onPlayingChange,
+  onTimeUpdate,
+  seekRequest,
   onEnded,
   onError,
 }) => {
@@ -133,6 +142,7 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
   const playerReadyRef = useRef(false);
   const initializingRef = useRef(false);
   const loadedVideoIdRef = useRef<string | null>(null);
+  const timeIntervalRef = useRef<number | null>(null);
   const latestPropsRef = useRef({
     videoId,
     playRequested,
@@ -140,6 +150,7 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
     volume,
     isMuted,
     onPlayingChange,
+    onTimeUpdate,
     onEnded,
     onError,
   });
@@ -153,9 +164,34 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
     volume,
     isMuted,
     onPlayingChange,
+    onTimeUpdate,
     onEnded,
     onError,
   };
+
+  const stopTimePolling = React.useCallback(() => {
+    if (timeIntervalRef.current === null) return;
+    window.clearInterval(timeIntervalRef.current);
+    timeIntervalRef.current = null;
+  }, []);
+
+  const publishPlayerTime = React.useCallback((player: YouTubePlayerInstance) => {
+    const currentTime = player.getCurrentTime();
+    const duration = player.getDuration();
+    latestPropsRef.current.onTimeUpdate(
+      Number.isFinite(currentTime) ? Math.max(0, currentTime) : 0,
+      Number.isFinite(duration) ? Math.max(0, duration) : 0
+    );
+  }, []);
+
+  const startTimePolling = React.useCallback(
+    (player: YouTubePlayerInstance) => {
+      stopTimePolling();
+      publishPlayerTime(player);
+      timeIntervalRef.current = window.setInterval(() => publishPlayerTime(player), 500);
+    },
+    [publishPlayerTime, stopTimePolling]
+  );
 
   useEffect(() => {
     const player = playerRef.current;
@@ -169,6 +205,8 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
       if (isMuted) player.mute();
       else player.unMute();
       if (loadedVideoIdRef.current !== videoId) {
+        stopTimePolling();
+        latestPropsRef.current.onTimeUpdate(0, 0);
         loadedVideoIdRef.current = videoId;
         player.loadVideoById(videoId);
       } else {
@@ -223,29 +261,50 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
               event.target.setVolume(current.volume);
               if (current.isMuted) event.target.mute();
               else event.target.unMute();
-              if (current.videoId && current.videoId !== initialVideoId) {
+              if (!current.videoId) {
+                current.onTimeUpdate(0, 0);
+              } else if (current.videoId !== initialVideoId) {
+                stopTimePolling();
+                current.onTimeUpdate(0, 0);
                 loadedVideoIdRef.current = current.videoId;
                 if (current.playRequested) event.target.loadVideoById(current.videoId);
                 else event.target.cueVideoById(current.videoId);
-              } else if (current.playRequested) {
-                event.target.playVideo();
+              } else {
+                if (current.playRequested) event.target.playVideo();
+                else event.target.cueVideoById(initialVideoId);
+                publishPlayerTime(event.target);
               }
             },
             onStateChange: (event) => {
               const isNowPlaying = event.data === api.PlayerState.PLAYING;
               latestPropsRef.current.onPlayingChange(isNowPlaying);
+              if (isNowPlaying) {
+                startTimePolling(event.target);
+              } else {
+                stopTimePolling();
+                if (
+                  event.data === api.PlayerState.PAUSED ||
+                  event.data === api.PlayerState.ENDED ||
+                  event.data === api.PlayerState.CUED
+                ) {
+                  publishPlayerTime(event.target);
+                }
+              }
               if (event.data === api.PlayerState.ENDED) {
                 latestPropsRef.current.onEnded();
               }
             },
             onError: (event) => {
+              stopTimePolling();
               latestPropsRef.current.onError(
                 new Error(`YouTube could not play this video (player error ${event.data}).`),
                 false
               );
             },
             onAutoplayBlocked: () => {
+              stopTimePolling();
               latestPropsRef.current.onPlayingChange(false);
+              if (playerRef.current) publishPlayerTime(playerRef.current);
             },
           },
         });
@@ -260,21 +319,37 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
           true
         );
       });
-  }, [videoId, playRequested, playIntent, volume, isMuted]);
+  }, [
+    videoId,
+    playRequested,
+    playIntent,
+    volume,
+    isMuted,
+    publishPlayerTime,
+    startTimePolling,
+    stopTimePolling,
+  ]);
+
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!playerReadyRef.current || !player || seekRequest.id === 0) return;
+    player.seekTo(seekRequest.seconds, true);
+  }, [seekRequest.id, seekRequest.seconds]);
 
   useEffect(
     () => () => {
+      stopTimePolling();
       playerRef.current?.destroy();
     },
-    []
+    [stopTimePolling]
   );
 
   return (
     <section
       aria-label="YouTube video player"
-      className="mx-auto w-full min-w-[200px] max-w-[356px] rounded-xl border border-light-outline-variant bg-light-surface-container/90 p-gutter-xs dark:border-dark-outline-variant dark:bg-dark-surface-container/90"
+      className="relative isolate mx-auto aspect-video w-full min-w-[200px] max-w-[360px] overflow-hidden rounded-xl border border-light-outline-variant bg-light-surface-container/90 dark:border-dark-outline-variant dark:bg-dark-surface-container/90 lg:min-w-[320px] lg:max-w-none lg:flex-[0_1_583px] xl:flex-[0_1_604px]"
     >
-      <div className="relative aspect-video min-h-[200px] w-full overflow-hidden rounded-lg bg-black">
+      <div className="absolute inset-0 bg-black">
         <div ref={mountRef} className="absolute inset-0" />
         {!apiReady && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-gutter-xs bg-dark-surface text-center text-dark-on-surface">
@@ -287,11 +362,11 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
           </div>
         )}
       </div>
-      <div className="flex items-center justify-between gap-gutter-sm px-gutter-xs pt-gutter-xs">
-        <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-gutter-sm bg-gradient-to-t from-black/90 via-black/60 to-transparent px-gutter-md pb-gutter-sm pt-gutter-lg text-white">
+        <span className="shrink-0 font-label text-label-sm text-white/80">
           YouTube
         </span>
-        <span className="min-w-0 truncate font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+        <span className="min-w-0 truncate text-right font-label text-label-sm text-white" title={title}>
           {title}
         </span>
       </div>

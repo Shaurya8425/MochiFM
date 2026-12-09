@@ -15,15 +15,14 @@ export const TopBar: React.FC<TopBarProps> = ({
   activeView,
   onChangeView,
   isPlaying,
-  bpmLabel,
   isDark,
   onToggleTheme,
 }) => {
   return (
-    <header className="relative z-20 flex items-center justify-between gap-gutter-xs md:gap-gutter-md max-w-6xl w-full mx-auto">
+    <header className="sticky top-0 z-40 flex items-center justify-between gap-gutter-xs md:gap-gutter-md max-w-6xl w-full mx-auto">
       {/* Brand Pill & Mode Switcher */}
       <div className="flex items-center gap-gutter-xs md:gap-gutter-sm">
-        <div className="inline-flex items-center gap-gutter-xs md:gap-gutter-sm px-gutter-sm md:px-gutter-md py-gutter-xs md:py-gutter-sm rounded-full bg-light-surface-container/90 dark:bg-dark-surface-container/90 backdrop-blur-md border border-light-outline-variant dark:border-dark-outline-variant">
+        <div className="hidden sm:inline-flex items-center gap-gutter-xs md:gap-gutter-sm px-gutter-sm md:px-gutter-md py-gutter-xs md:py-gutter-sm rounded-full bg-light-surface-container/90 dark:bg-dark-surface-container/90 backdrop-blur-md border border-light-outline-variant dark:border-dark-outline-variant">
           <span className="inline-flex items-center justify-center w-7 h-7 md:w-8 md:h-8 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shrink-0">
             <span
               className="material-symbols-outlined material-symbols-filled text-title-md"
@@ -93,9 +92,6 @@ export const TopBar: React.FC<TopBarProps> = ({
           />
           <span className="hidden md:inline font-label text-label-md text-light-on-surface dark:text-dark-on-surface whitespace-nowrap">
             {isPlaying ? 'Spinning • 33⅓ RPM' : 'Paused • Stopped'}
-          </span>
-          <span className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums whitespace-nowrap">
-            {bpmLabel}
           </span>
         </div>
 

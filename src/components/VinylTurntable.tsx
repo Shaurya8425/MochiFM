@@ -37,11 +37,11 @@ export const VinylTurntable: React.FC<VinylTurntableProps> = ({
   }, [isPlaying]);
 
   return (
-    <div className="relative flex items-center justify-center w-[310px] h-[310px] md:w-[400px] md:h-[400px] rounded-xl bg-light-surface-container-low/90 dark:bg-dark-surface-container-low/80 border border-light-outline-variant dark:border-dark-outline-variant shadow-sm">
+    <div className="relative flex h-full w-full items-center justify-center">
       {/* Turntable Platter & Spinning Vinyl Disc */}
       <svg
         viewBox="0 0 360 360"
-        className="w-[270px] h-[270px] md:w-[340px] md:h-[340px]"
+        className="h-full w-full max-h-[340px] max-w-[340px]"
         role="img"
         aria-label={isPlaying ? 'Spinning vinyl record' : 'Paused vinyl record'}
       >

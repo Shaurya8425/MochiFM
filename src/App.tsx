@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ExploreView } from './components/ExploreView';
+import { PlaybackBar } from './components/PlaybackBar';
 import { RadioView } from './components/RadioView';
 import { TopBar, type AppView } from './components/TopBar';
 import { YouTubePlayer } from './components/YouTubePlayer';
@@ -41,6 +42,9 @@ export default function App() {
   const [volume, setVolume] = useState<number>(72);
   const [playRequested, setPlayRequested] = useState(false);
   const [playIntent, setPlayIntent] = useState(0);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [durationSeconds, setDurationSeconds] = useState(0);
+  const [seekRequest, setSeekRequest] = useState({ id: 0, seconds: 0 });
   const [activeRadioKey, setActiveRadioKey] = useState(INITIAL_CHANNEL.key);
   const [currentTrack, setCurrentTrack] = useState<FocusTrack | null>(null);
   const [playbackMessage, setPlaybackMessage] = useState<string | null>(null);
@@ -80,6 +84,8 @@ export default function App() {
       currentTrackRef.current = null;
       failedTrackIdsRef.current.clear();
       setCurrentTrack(null);
+      setElapsedSeconds(0);
+      setDurationSeconds(0);
       setPlaybackMessage(message);
       setRequestedPlayback(false);
     },
@@ -94,6 +100,8 @@ export default function App() {
       queueIndexRef.current = index;
       currentTrackRef.current = track;
       setCurrentTrack(track);
+      setElapsedSeconds(0);
+      setDurationSeconds(0);
       setPlaybackMessage(null);
       requestPlay();
       return true;
@@ -254,6 +262,21 @@ export default function App() {
     setIsMuted((muted) => !muted);
   }, []);
 
+  const handleTimeUpdate = useCallback((currentTime: number, duration: number) => {
+    setElapsedSeconds(currentTime);
+    setDurationSeconds(duration);
+  }, []);
+
+  const handleSeek = useCallback(
+    (seconds: number) => {
+      if (durationSeconds <= 0 || !Number.isFinite(seconds)) return;
+      const target = Math.min(Math.max(0, seconds), durationSeconds);
+      setElapsedSeconds(target);
+      setSeekRequest((request) => ({ id: request.id + 1, seconds: target }));
+    },
+    [durationSeconds]
+  );
+
   const selectedRadio =
     RADIO_CHANNELS.find((channel) => channel.key === activeRadioKey) ?? INITIAL_CHANNEL;
   const nowPlayingTitle = currentTrack?.title ?? playbackMessage ?? 'Choose a station or track';
@@ -263,13 +286,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen w-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary dark:selection:bg-dark-primary selection:text-light-on-primary dark:selection:text-dark-on-primary transition-colors duration-surface-enter">
-      <div
-        className={`relative min-h-screen w-full flex flex-col p-gutter-md md:p-gutter-xl ${
-          activeView === 'radio'
-            ? 'justify-between gap-gutter-md md:gap-0'
-            : 'gap-gutter-lg md:gap-gutter-xl'
-        }`}
-      >
+      <div className="relative flex min-h-screen w-full flex-col gap-gutter-md p-gutter-md md:gap-gutter-lg md:p-gutter-xl">
         <TopBar
           activeView={activeView}
           onChangeView={setActiveView}
@@ -279,54 +296,69 @@ export default function App() {
           onToggleTheme={() => setIsDark((prev) => !prev)}
         />
 
-        <YouTubePlayer
-          videoId={currentTrack?.id ?? null}
-          title={currentTrack?.title ?? 'No video selected'}
-          playRequested={playRequested}
-          playIntent={playIntent}
-          volume={volume}
-          isMuted={isMuted}
-          emptyMessage={playbackMessage ?? 'Choose a station or track'}
-          onPlayingChange={setIsPlaying}
-          onEnded={handlePlayerEnded}
-          onError={handlePlayerError}
-        />
+        <div
+          className={`mx-auto flex w-full min-w-0 flex-1 pb-60 md:pb-36 ${
+            activeView === 'radio'
+              ? 'max-w-5xl flex-col items-center gap-gutter-md lg:content-start lg:flex-row lg:flex-wrap lg:justify-center lg:gap-x-8 lg:gap-y-gutter-md xl:gap-x-10'
+              : 'flex-col gap-gutter-lg md:gap-section'
+          }`}
+        >
+          <div
+            className={
+              activeView === 'radio'
+                ? 'order-2 w-full max-w-[360px] lg:order-2 lg:min-w-[320px] lg:max-w-none lg:flex-[0_1_583px] xl:flex-[0_1_604px]'
+                : 'w-full'
+            }
+          >
+            <YouTubePlayer
+              videoId={currentTrack?.id ?? null}
+              title={currentTrack?.title ?? 'No video selected'}
+              playRequested={playRequested}
+              playIntent={playIntent}
+              volume={volume}
+              isMuted={isMuted}
+              emptyMessage={playbackMessage ?? 'Choose a station or track'}
+              onPlayingChange={setIsPlaying}
+              onTimeUpdate={handleTimeUpdate}
+              seekRequest={seekRequest}
+              onEnded={handlePlayerEnded}
+              onError={handlePlayerError}
+            />
+          </div>
 
-        {activeView === 'radio' ? (
-          <RadioView
-            activeChannelKey={activeRadioKey}
-            nowPlayingTitle={nowPlayingTitle}
-            nowPlayingCredit={nowPlayingCredit}
-            nowPlayingUrl={nowPlayingUrl}
-            vinylShortLabel={vinylShortLabel}
-            isPlaying={isPlaying}
-            isMuted={isMuted}
-            volume={volume}
-            onSelectChannel={handleSelectRadioChannel}
-            onTogglePlay={handleTogglePlay}
-            onPrev={handlePrev}
-            onNext={handleNext}
-            onVolumeChange={handleVolumeChange}
-            onToggleMute={handleToggleMute}
-          />
-        ) : (
-          <ExploreView
-            nowPlayingTitle={nowPlayingTitle}
-            nowPlayingCredit={nowPlayingCredit}
-            nowPlayingUrl={nowPlayingUrl}
-            isPlaying={isPlaying}
-            isMuted={isMuted}
-            volume={volume}
-            onPlayTrack={handlePlayTrack}
-            onPlayChannelTrack={handlePlayChannelTrack}
-            onTogglePlay={handleTogglePlay}
-            onPrev={handlePrev}
-            onNext={handleNext}
-            onVolumeChange={handleVolumeChange}
-            onToggleMute={handleToggleMute}
-            onSwitchToRadio={() => setActiveView('radio')}
-          />
-        )}
+          {activeView === 'radio' ? (
+            <RadioView
+              activeChannelKey={activeRadioKey}
+              vinylShortLabel={vinylShortLabel}
+              isPlaying={isPlaying}
+              onSelectChannel={handleSelectRadioChannel}
+            />
+          ) : (
+            <ExploreView
+              nowPlayingTitle={nowPlayingTitle}
+              isPlaying={isPlaying}
+              onPlayTrack={handlePlayTrack}
+              onPlayChannelTrack={handlePlayChannelTrack}
+            />
+          )}
+        </div>
+
+        <PlaybackBar
+          nowPlayingTitle={nowPlayingTitle}
+          nowPlayingCredit={nowPlayingCredit}
+          nowPlayingUrl={nowPlayingUrl}
+          isPlaying={isPlaying}
+          isMuted={isMuted}
+          volume={volume}
+          currentTime={elapsedSeconds}
+          duration={durationSeconds}
+          onSeek={handleSeek}
+          onTogglePlay={handleTogglePlay}
+          onPrev={handlePrev}
+          onNext={handleNext}
+          onVolumeChange={handleVolumeChange}
+          onToggleMute={handleToggleMute}
+        />
       </div>
     </div>
   );
