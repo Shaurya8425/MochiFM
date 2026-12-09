@@ -1,3 +1,5 @@
+import channelIndexJson from './index.json';
+import channelsConfigJson from '../../channels.config.json';
 import { inferTrackMood } from './mood-mapping.js';
 import type {
   CreatorChannel,
@@ -8,7 +10,16 @@ import type {
   SoundProfileKey,
 } from './catalog';
 
-interface ChannelFileData {
+interface ChannelSummary {
+  file: string;
+  name: string;
+  handle: string;
+  avatar: string;
+  url: string;
+  trackCount: number;
+}
+
+export interface ChannelFileData {
   generatedAt: string;
   channel: {
     name: string;
@@ -27,6 +38,17 @@ interface ChannelFileData {
     professions: string[];
     thumbnail: string;
   }>;
+}
+
+interface ChannelConfig {
+  id: string;
+  permission?: string;
+  mood?: string;
+}
+
+interface LoadedChannel {
+  channel: CreatorChannel;
+  tracks: FocusTrack[];
 }
 
 const EXPLORE_DATA_MAPPINGS: {
@@ -59,14 +81,26 @@ const EXPLORE_DATA_MAPPINGS: {
 const BPM = 84;
 const BPM_LABEL = `${BPM} BPM`;
 const LONG_TRACK_THRESHOLD_SECONDS = 45 * 60;
-const channelFiles = Object.values(
-  import.meta.glob<ChannelFileData>('./channels/*.json', {
-    eager: true,
-    import: 'default',
+const channelIndex = channelIndexJson as { channels: ChannelSummary[] };
+const configuredChannels = channelsConfigJson as Array<string | ChannelConfig>;
+const configsByHandle = new Map(
+  configuredChannels.map((entry) => {
+    const config = typeof entry === 'string' ? { id: entry } : entry;
+    return [config.id, config] as const;
   })
 );
-const channelData = channelFiles.map((file) => file.channel);
-const tracksData = channelFiles.flatMap((file) => file.tracks);
+const includePendingChannels =
+  import.meta.env.DEV || import.meta.env.VITE_INCLUDE_PENDING === 'true';
+
+export const CHANNEL_SUMMARIES = channelIndex.channels.filter((summary) => {
+  if (includePendingChannels) return true;
+  return configsByHandle.get(summary.handle)?.permission === 'granted';
+});
+
+const channelFileLoaders = import.meta.glob<ChannelFileData>('./channels/*.json', {
+  import: 'default',
+});
+const channelLoadCache = new Map<string, Promise<LoadedChannel>>();
 
 function mapLength(durationSeconds: number): LengthFilter {
   return durationSeconds >= LONG_TRACK_THRESHOLD_SECONDS ? 'long' : 'short';
@@ -83,10 +117,6 @@ function formatDuration(durationSeconds: number): string {
     return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
   }
   return `${String(totalMinutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-}
-
-export function getRadioChannelMood(soundProfile: SoundProfileKey): MoodFilter {
-  return EXPLORE_DATA_MAPPINGS.radioMoods[soundProfile];
 }
 
 function professionForTrack(videoId: string): ProfessionFilter {
@@ -125,67 +155,119 @@ function mostCommon<T extends string>(values: T[], fallback: T): T {
   return commonValue;
 }
 
-const channelsByHandle = new Map(channelData.map((channel) => [channel.handle, channel]));
-const tracksByHandle = new Map<string, typeof tracksData>();
-
-function getChannel(handle: string): ChannelFileData['channel'] {
-  const channel = channelsByHandle.get(handle);
-  if (!channel) throw new Error(`Track data references unknown channel ${handle}.`);
-  return channel;
+function configuredMoodFor(handle: string): MoodFilter | undefined {
+  const mood = configsByHandle.get(handle)?.mood;
+  if (mood === 'Deep Work' || mood === 'Flow State' || mood === 'Late Night') return mood;
+  return undefined;
 }
 
-for (const track of tracksData) {
-  getChannel(track.channelHandle);
-  const channelTracks = tracksByHandle.get(track.channelHandle) ?? [];
-  channelTracks.push(track);
-  tracksByHandle.set(track.channelHandle, channelTracks);
+function moodFromConfig(handle: string): MoodFilter {
+  return configuredMoodFor(handle) ?? EXPLORE_DATA_MAPPINGS.fallbackMood;
 }
 
-export const EXPLORE_TRACKS: FocusTrack[] = tracksData.map((track) => {
-  const channel = getChannel(track.channelHandle);
-  const mood = inferTrackMood(track.title, track.id, channel.mood);
+export function mapChannelFile(file: ChannelFileData): LoadedChannel | null {
+  const handle = file.channel.handle;
+  if (!CHANNEL_SUMMARIES.some((summary) => summary.handle === handle)) return null;
 
-  return {
-    id: track.id,
-    title: track.title,
-    channel: channel.name,
-    channelUrl: channel.url,
-    mood,
-    profession: professionForTrack(track.id),
-    length: mapLength(track.durationSeconds),
-    bpm: BPM,
-    bpmLabel: BPM_LABEL,
-    duration: formatDuration(track.durationSeconds),
-    soundProfile: EXPLORE_DATA_MAPPINGS.soundProfiles[mood],
-  };
-});
-
-export const EXPLORE_CHANNELS: CreatorChannel[] = channelData.map((channel) => {
-  const channelTracks = tracksByHandle.get(channel.handle) ?? [];
-  const moods = channelTracks.map((track) =>
-    inferTrackMood(track.title, track.id, channel.mood)
-  );
-  const professions = channelTracks.map((track) => professionForTrack(track.id));
-  const lengths = channelTracks.map((track) => mapLength(track.durationSeconds));
-  const mood = mostCommon(moods, EXPLORE_DATA_MAPPINGS.fallbackMood);
-
-  return {
-    id: channel.handle,
-    name: channel.name,
-    countLabel: `${channelTracks.length} ${channelTracks.length === 1 ? 'track' : 'tracks'}`,
-    youtube: channel.url,
-    bpm: BPM,
-    bpmLabel: BPM_LABEL,
-    mood,
-    profession: mostCommon(professions, EXPLORE_DATA_MAPPINGS.fallbackProfession),
-    length: mostCommon(lengths, EXPLORE_DATA_MAPPINGS.fallbackLength),
-    avatar: channel.avatar,
-    initials: initialsForChannel(channel.name),
-    soundProfile: EXPLORE_DATA_MAPPINGS.soundProfiles[mood],
-    tracks: channelTracks.map((track) => ({
+  const tracks = file.tracks.map((track): FocusTrack => {
+    const mood = inferTrackMood(
+      track.title,
+      track.id,
+      file.channel.mood ?? configuredMoodFor(handle)
+    );
+    return {
       id: track.id,
       title: track.title,
+      channel: file.channel.name,
+      channelUrl: file.channel.url,
+      mood,
+      profession: professionForTrack(track.id),
+      length: mapLength(track.durationSeconds),
+      bpm: BPM,
+      bpmLabel: BPM_LABEL,
       duration: formatDuration(track.durationSeconds),
-    })),
+      soundProfile: EXPLORE_DATA_MAPPINGS.soundProfiles[mood],
+    };
+  });
+  const moods = tracks.map((track) => track.mood);
+  const professions = tracks.map((track) => track.profession);
+  const lengths = tracks.map((track) => track.length);
+  const channelMood = mostCommon(moods, moodFromConfig(handle));
+
+  return {
+    channel: {
+      id: handle,
+      name: file.channel.name,
+      countLabel: `${tracks.length} ${tracks.length === 1 ? 'track' : 'tracks'}`,
+      youtube: file.channel.url,
+      bpm: BPM,
+      bpmLabel: BPM_LABEL,
+      mood: channelMood,
+      profession: mostCommon(professions, EXPLORE_DATA_MAPPINGS.fallbackProfession),
+      length: mostCommon(lengths, EXPLORE_DATA_MAPPINGS.fallbackLength),
+      avatar: file.channel.avatar,
+      initials: initialsForChannel(file.channel.name),
+      soundProfile: EXPLORE_DATA_MAPPINGS.soundProfiles[channelMood],
+      tracks: tracks.map((track) => ({
+        id: track.id,
+        title: track.title,
+        duration: track.duration,
+      })),
+    },
+    tracks,
   };
-});
+}
+
+export function getRadioChannelMood(soundProfile: SoundProfileKey): MoodFilter {
+  return EXPLORE_DATA_MAPPINGS.radioMoods[soundProfile];
+}
+
+async function loadChannel(handle: string): Promise<LoadedChannel> {
+  const existing = channelLoadCache.get(handle);
+  if (existing) return existing;
+
+  const summary = CHANNEL_SUMMARIES.find((item) => item.handle === handle);
+  if (!summary) {
+    throw new Error(`Channel ${handle} is not included in the current catalog.`);
+  }
+
+  const loader = channelFileLoaders[`./channels/${summary.file}`];
+  if (!loader) {
+    throw new Error(`Channel data file ${summary.file} is missing.`);
+  }
+
+  const pending = loader().then((file) => {
+    if (file.channel.handle !== handle) {
+      throw new Error(`Channel data file ${summary.file} contains unexpected channel ${file.channel.handle}.`);
+    }
+    const loadedChannel = mapChannelFile(file);
+    if (!loadedChannel) {
+      throw new Error(`Channel ${handle} is not included in the current catalog.`);
+    }
+    return loadedChannel;
+  });
+
+  channelLoadCache.set(handle, pending);
+  try {
+    return await pending;
+  } catch (error) {
+    channelLoadCache.delete(handle);
+    throw error;
+  }
+}
+
+export async function loadChannelData(handle: string): Promise<CreatorChannel> {
+  const loaded = await loadChannel(handle);
+  return loaded.channel;
+}
+
+export async function loadExploreData(): Promise<{
+  channels: CreatorChannel[];
+  tracks: FocusTrack[];
+}> {
+  const channels = await Promise.all(CHANNEL_SUMMARIES.map((summary) => loadChannel(summary.handle)));
+  return {
+    channels: channels.map((loaded) => loaded.channel),
+    tracks: channels.flatMap((loaded) => loaded.tracks),
+  };
+}

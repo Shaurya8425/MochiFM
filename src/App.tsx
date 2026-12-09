@@ -1,21 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ExploreView } from './components/ExploreView';
+import { CreditsView } from './components/CreditsView';
+import { NotFoundView } from './components/NotFoundView';
 import { PlaybackBar } from './components/PlaybackBar';
 import { RadioView } from './components/RadioView';
 import { TopBar, type AppView } from './components/TopBar';
 import { YouTubePlayer } from './components/YouTubePlayer';
-import {
-  EXPLORE_TRACKS,
-  RADIO_CHANNELS,
-  type ChannelTrack,
-  type CreatorChannel,
-  type FocusTrack,
+import type {
+  ChannelTrack,
+  CreatorChannel,
+  FocusTrack,
 } from './data/catalog';
-import { getRadioChannelMood } from './data/adapter';
+import { RADIO_CHANNELS } from './data/radio-channels';
+import {
+  CHANNEL_SUMMARIES,
+  getRadioChannelMood,
+  loadExploreData,
+} from './data/adapter';
 
 const INITIAL_CHANNEL = RADIO_CHANNELS[0];
-const TRACKS_BY_ID = new Map(EXPLORE_TRACKS.map((track) => [track.id, track]));
 const EMPTY_RADIO_MOOD_MESSAGE = 'No tracks yet for this mood';
+
+function isAppHomePath(pathname: string): boolean {
+  const basePath = import.meta.env.BASE_URL.replace(/\/+$/, '');
+  const normalizedPath = pathname.replace(/\/+$/, '') || '/';
+  return normalizedPath === (basePath || '/') || normalizedPath === `${basePath}/index.html`;
+}
 
 function shuffleTracks(tracks: FocusTrack[]): FocusTrack[] {
   const shuffled = [...tracks];
@@ -49,12 +59,63 @@ export default function App() {
   const [activeRadioKey, setActiveRadioKey] = useState(INITIAL_CHANNEL.key);
   const [currentTrack, setCurrentTrack] = useState<FocusTrack | null>(null);
   const [playbackMessage, setPlaybackMessage] = useState<string | null>(null);
+  const [playbackNotice, setPlaybackNotice] = useState<string | null>(null);
+  const [exploreChannels, setExploreChannels] = useState<CreatorChannel[]>([]);
+  const [exploreTracks, setExploreTracks] = useState<FocusTrack[]>([]);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const queueSourceRef = useRef<FocusTrack[]>([]);
   const queueRef = useRef<FocusTrack[]>([]);
   const queueIndexRef = useRef(-1);
   const currentTrackRef = useRef<FocusTrack | null>(null);
   const failedTrackIdsRef = useRef(new Set<string>());
-  const playRequestedRef = useRef(false);
+  const noticeTimerRef = useRef<number | null>(null);
+  const catalogLoadPromiseRef = useRef<Promise<{
+    channels: CreatorChannel[];
+    tracks: FocusTrack[];
+  }> | null>(null);
+  const tracksByIdRef = useRef(new Map<string, FocusTrack>());
+  const radioRequestIdRef = useRef(0);
+  const mediaHandlersRef = useRef({
+    play: () => {},
+    pause: () => {},
+    previous: () => {},
+    next: () => {},
+  });
+
+  const loadCatalog = useCallback(() => {
+    if (catalogLoadPromiseRef.current) return catalogLoadPromiseRef.current;
+    setCatalogLoading(true);
+    setCatalogError(null);
+    const request = loadExploreData()
+      .then((data) => {
+        setExploreChannels(data.channels);
+        setExploreTracks(data.tracks);
+        tracksByIdRef.current = new Map(data.tracks.map((track) => [track.id, track]));
+        setCatalogLoaded(true);
+        return data;
+      })
+      .catch((error: unknown) => {
+        catalogLoadPromiseRef.current = null;
+        const message =
+          error instanceof Error ? error.message : 'Unexpected channel data loading error.';
+        setCatalogError(message);
+        throw error;
+      })
+      .finally(() => setCatalogLoading(false));
+    catalogLoadPromiseRef.current = request;
+    return request;
+  }, []);
+
+  const showPlaybackNotice = useCallback((message: string) => {
+    if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+    setPlaybackNotice(message);
+    noticeTimerRef.current = window.setTimeout(() => {
+      setPlaybackNotice(null);
+      noticeTimerRef.current = null;
+    }, 5000);
+  }, []);
 
   // Sync theme class on <html>
   useEffect(() => {
@@ -68,7 +129,6 @@ export default function App() {
   }, [isDark]);
 
   const setRequestedPlayback = useCallback((requested: boolean) => {
-    playRequestedRef.current = requested;
     setPlayRequested(requested);
   }, []);
 
@@ -85,6 +145,7 @@ export default function App() {
       currentTrackRef.current = null;
       failedTrackIdsRef.current.clear();
       setCurrentTrack(null);
+      setIsPlaying(false);
       setElapsedSeconds(0);
       setDurationSeconds(0);
       setPlaybackMessage(message);
@@ -101,6 +162,7 @@ export default function App() {
       queueIndexRef.current = index;
       currentTrackRef.current = track;
       setCurrentTrack(track);
+      setPlaybackNotice(null);
       setElapsedSeconds(0);
       setDurationSeconds(0);
       setPlaybackMessage(null);
@@ -112,6 +174,7 @@ export default function App() {
 
   const startQueue = useCallback(
     (tracks: FocusTrack[], selectedTrack?: FocusTrack) => {
+      radioRequestIdRef.current += 1;
       const source = uniqueTracks(tracks);
       if (source.length === 0) return false;
 
@@ -174,12 +237,26 @@ export default function App() {
       if (!channel) return;
       setActiveRadioKey(channel.key);
       const mood = getRadioChannelMood(channel.soundProfile);
-      const tracks = EXPLORE_TRACKS.filter((track) => track.mood === mood);
-      if (!startQueue(tracks)) {
-        stopQueue('Choose a station or track');
+      const requestId = ++radioRequestIdRef.current;
+      if (catalogLoaded) {
+        const matchingTracks = exploreTracks.filter((track) => track.mood === mood);
+        if (!startQueue(matchingTracks)) stopQueue(EMPTY_RADIO_MOOD_MESSAGE);
+        return;
       }
+      setPlaybackMessage('Loading tracks…');
+      void loadCatalog()
+        .then(({ tracks }) => {
+          if (requestId !== radioRequestIdRef.current) return;
+          const matchingTracks = tracks.filter((track) => track.mood === mood);
+          if (!startQueue(matchingTracks)) stopQueue(EMPTY_RADIO_MOOD_MESSAGE);
+        })
+        .catch((error: unknown) => {
+          if (requestId !== radioRequestIdRef.current) return;
+          console.error('[Catalog] Could not load channel tracks.', error);
+          stopQueue('Could not load channel tracks.');
+        });
     },
-    [startQueue, stopQueue]
+    [catalogLoaded, exploreTracks, loadCatalog, startQueue, stopQueue]
   );
 
   const handlePlayTrack = useCallback(
@@ -195,7 +272,7 @@ export default function App() {
     (track: ChannelTrack, channel: CreatorChannel, channelQueue: ChannelTrack[]) => {
       const queue: FocusTrack[] = [];
       for (const item of channelQueue) {
-        const catalogTrack = TRACKS_BY_ID.get(item.id);
+        const catalogTrack = tracksByIdRef.current.get(item.id);
         if (!catalogTrack) {
           console.error(
             `Channel "${channel.name}" contains track "${item.id}" missing from the playback catalog.`
@@ -205,7 +282,7 @@ export default function App() {
         }
         queue.push(catalogTrack);
       }
-      const selected = TRACKS_BY_ID.get(track.id);
+      const selected = tracksByIdRef.current.get(track.id);
       if (!selected || !startQueue(queue, selected)) {
         stopQueue(`No playable tracks are available for ${channel.name}.`);
       }
@@ -224,14 +301,36 @@ export default function App() {
       if (failedTrack) failedTrackIdsRef.current.add(failedTrack.id);
       if (!advanceQueue(1)) {
         stopQueue('No playable videos remain in this queue.');
+      } else {
+        showPlaybackNotice(
+          failedTrack
+            ? `Skipping unavailable video: ${failedTrack.title}`
+            : 'Skipping an unavailable video.'
+        );
       }
     },
-    [advanceQueue, stopQueue]
+    [advanceQueue, showPlaybackNotice, stopQueue]
   );
 
   const handlePlayerEnded = useCallback(() => {
     if (!advanceQueue(1)) stopQueue('No playable videos remain in this queue.');
   }, [advanceQueue, stopQueue]);
+
+  const handleAutoplayBlocked = useCallback(() => {
+    showPlaybackNotice('Playback was blocked. Press Play again to start.');
+  }, [showPlaybackNotice]);
+
+  const handleViewChange = useCallback(
+    (view: AppView) => {
+      setActiveView(view);
+      if (view === 'explore') {
+        void loadCatalog().catch((error: unknown) => {
+          console.error('[Catalog] Could not load Explore data.', error);
+        });
+      }
+    },
+    [loadCatalog]
+  );
 
   const handleTogglePlay = useCallback(() => {
     if (isPlaying) {
@@ -242,6 +341,14 @@ export default function App() {
       handleSelectRadioChannel(activeRadioKey);
     }
   }, [activeRadioKey, handleSelectRadioChannel, isPlaying, requestPlay, setRequestedPlayback]);
+
+  const handleMediaPlay = useCallback(() => {
+    if (!isPlaying) handleTogglePlay();
+  }, [handleTogglePlay, isPlaying]);
+
+  const handleMediaPause = useCallback(() => {
+    if (isPlaying) setRequestedPlayback(false);
+  }, [isPlaying, setRequestedPlayback]);
 
   const handlePrev = useCallback(() => {
     advanceQueue(-1);
@@ -263,6 +370,102 @@ export default function App() {
     setIsMuted((muted) => !muted);
   }, []);
 
+  mediaHandlersRef.current = {
+    play: handleMediaPlay,
+    pause: handleMediaPause,
+    previous: handlePrev,
+    next: handleNext,
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target.matches('input, textarea, select, [contenteditable="true"]') ||
+          target.closest('button, a, [role="button"]'))
+      ) {
+        return;
+      }
+
+      if (event.code === 'Space') {
+        event.preventDefault();
+        handleTogglePlay();
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        handlePrev();
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        handleNext();
+      } else if (event.key.toLowerCase() === 'm') {
+        event.preventDefault();
+        handleToggleMute();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleNext, handlePrev, handleToggleMute, handleTogglePlay]);
+
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return;
+    const session = navigator.mediaSession;
+    if (typeof MediaMetadata !== 'undefined') {
+      session.metadata = currentTrack
+        ? new MediaMetadata({
+            title: currentTrack.title,
+            artist: currentTrack.channel,
+            artwork: [
+              {
+                src: `https://i.ytimg.com/vi/${currentTrack.id}/hqdefault.jpg`,
+                sizes: '480x360',
+                type: 'image/jpeg',
+              },
+            ],
+          })
+        : null;
+    }
+    session.playbackState = isPlaying ? 'playing' : 'paused';
+  }, [currentTrack, isPlaying]);
+
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return;
+    const session = navigator.mediaSession;
+    const actions = [
+      ['play', () => mediaHandlersRef.current.play()],
+      ['pause', () => mediaHandlersRef.current.pause()],
+      ['previoustrack', () => mediaHandlersRef.current.previous()],
+      ['nexttrack', () => mediaHandlersRef.current.next()],
+    ] as const;
+
+    const setHandler = (
+      action: (typeof actions)[number][0],
+      handler: MediaSessionActionHandler | null
+    ) => {
+      try {
+        session.setActionHandler(action, handler);
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === 'NotSupportedError')) {
+          console.error(`Could not register media action "${action}".`, error);
+        }
+      }
+    };
+
+    for (const [action, handler] of actions) setHandler(action, handler);
+    return () => {
+      for (const [action] of actions) setHandler(action, null);
+    };
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+    },
+    []
+  );
+
   const handleTimeUpdate = useCallback((currentTime: number, duration: number) => {
     setElapsedSeconds(currentTime);
     setDurationSeconds(duration);
@@ -281,22 +484,32 @@ export default function App() {
   const selectedRadio =
     RADIO_CHANNELS.find((channel) => channel.key === activeRadioKey) ?? INITIAL_CHANNEL;
   const selectedRadioMood = getRadioChannelMood(selectedRadio.soundProfile);
-  const radioEmptyMessage = EXPLORE_TRACKS.some((track) => track.mood === selectedRadioMood)
-    ? null
-    : EMPTY_RADIO_MOOD_MESSAGE;
+  const radioEmptyMessage = catalogError
+    ? 'Could not load channel tracks.'
+    : catalogLoaded && !exploreTracks.some((track) => track.mood === selectedRadioMood)
+      ? EMPTY_RADIO_MOOD_MESSAGE
+      : null;
   const nowPlayingTitle = currentTrack?.title ?? playbackMessage ?? 'Choose a station or track';
   const nowPlayingCredit = currentTrack?.channel ?? '';
   const nowPlayingUrl = currentTrack?.channelUrl ?? '';
   const vinylShortLabel = currentTrack?.mood.toUpperCase() ?? selectedRadio.shortLabel;
+  const isNotFoundPath = !isAppHomePath(window.location.pathname);
+
+  if (isNotFoundPath) {
+    return (
+      <div className="min-h-screen w-full bg-light-surface font-body text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface">
+        <NotFoundView />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen w-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary dark:selection:bg-dark-primary selection:text-light-on-primary dark:selection:text-dark-on-primary transition-colors duration-surface-enter">
       <div className="relative flex min-h-screen w-full flex-col gap-gutter-md p-gutter-md md:gap-gutter-lg md:p-gutter-xl">
         <TopBar
           activeView={activeView}
-          onChangeView={setActiveView}
+          onChangeView={handleViewChange}
           isPlaying={isPlaying}
-          bpmLabel={currentTrack?.bpmLabel ?? selectedRadio.bpmLabel}
           isDark={isDark}
           onToggleTheme={() => setIsDark((prev) => !prev)}
         />
@@ -327,6 +540,7 @@ export default function App() {
               onTimeUpdate={handleTimeUpdate}
               seekRequest={seekRequest}
               onEnded={handlePlayerEnded}
+              onAutoplayBlocked={handleAutoplayBlocked}
               onError={handlePlayerError}
             />
           </div>
@@ -339,13 +553,24 @@ export default function App() {
               emptyMessage={radioEmptyMessage}
               onSelectChannel={handleSelectRadioChannel}
             />
-          ) : (
+          ) : activeView === 'explore' ? (
             <ExploreView
+              channels={exploreChannels}
+              tracks={exploreTracks}
+              isLoading={catalogLoading}
+              loadError={catalogError}
+              onRetry={() => {
+                void loadCatalog().catch((error: unknown) => {
+                  console.error('[Catalog] Could not load Explore data.', error);
+                });
+              }}
               nowPlayingTitle={nowPlayingTitle}
               isPlaying={isPlaying}
               onPlayTrack={handlePlayTrack}
               onPlayChannelTrack={handlePlayChannelTrack}
             />
+          ) : (
+            <CreditsView channels={CHANNEL_SUMMARIES} />
           )}
         </div>
 
@@ -353,6 +578,7 @@ export default function App() {
           nowPlayingTitle={nowPlayingTitle}
           nowPlayingCredit={nowPlayingCredit}
           nowPlayingUrl={nowPlayingUrl}
+          notice={playbackNotice}
           isPlaying={isPlaying}
           isMuted={isMuted}
           volume={volume}

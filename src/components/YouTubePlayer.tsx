@@ -10,6 +10,7 @@ interface YouTubePlayerInstance {
   mute: () => void;
   unMute: () => void;
   getIframe: () => HTMLIFrameElement;
+  getVideoData: () => { video_id: string };
   getCurrentTime: () => number;
   getDuration: () => number;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
@@ -68,6 +69,7 @@ interface YouTubePlayerProps {
   onTimeUpdate: (currentTime: number, duration: number) => void;
   seekRequest: { id: number; seconds: number };
   onEnded: () => void;
+  onAutoplayBlocked: () => void;
   onError: (error: Error, fatal: boolean) => void;
 }
 
@@ -135,6 +137,7 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
   onTimeUpdate,
   seekRequest,
   onEnded,
+  onAutoplayBlocked,
   onError,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -143,6 +146,7 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
   const initializingRef = useRef(false);
   const loadedVideoIdRef = useRef<string | null>(null);
   const timeIntervalRef = useRef<number | null>(null);
+  const playerReadyTimeoutRef = useRef<number | null>(null);
   const latestPropsRef = useRef({
     videoId,
     playRequested,
@@ -152,10 +156,16 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
     onPlayingChange,
     onTimeUpdate,
     onEnded,
+    onAutoplayBlocked,
     onError,
   });
   const [apiReady, setApiReady] = useState(false);
   const [apiLoading, setApiLoading] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+
+  useEffect(() => {
+    setAutoplayBlocked(false);
+  }, [playIntent]);
 
   latestPropsRef.current = {
     videoId,
@@ -166,6 +176,7 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
     onPlayingChange,
     onTimeUpdate,
     onEnded,
+    onAutoplayBlocked,
     onError,
   };
 
@@ -246,6 +257,12 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
           },
           events: {
             onReady: (event) => {
+              if (playerRef.current !== event.target) return;
+              if (playerReadyTimeoutRef.current !== null) {
+                window.clearTimeout(playerReadyTimeoutRef.current);
+                playerReadyTimeoutRef.current = null;
+              }
+              initializingRef.current = false;
               playerRef.current = event.target;
               playerReadyRef.current = true;
               loadedVideoIdRef.current = initialVideoId;
@@ -277,6 +294,7 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
             },
             onStateChange: (event) => {
               const isNowPlaying = event.data === api.PlayerState.PLAYING;
+              if (isNowPlaying) setAutoplayBlocked(false);
               latestPropsRef.current.onPlayingChange(isNowPlaying);
               if (isNowPlaying) {
                 startTimePolling(event.target);
@@ -290,11 +308,17 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
                   publishPlayerTime(event.target);
                 }
               }
-              if (event.data === api.PlayerState.ENDED) {
+              const eventVideoId = event.target.getVideoData().video_id;
+              if (
+                event.data === api.PlayerState.ENDED &&
+                (!eventVideoId || eventVideoId === latestPropsRef.current.videoId)
+              ) {
                 latestPropsRef.current.onEnded();
               }
             },
             onError: (event) => {
+              const eventVideoId = event.target.getVideoData().video_id;
+              if (eventVideoId && eventVideoId !== latestPropsRef.current.videoId) return;
               stopTimePolling();
               latestPropsRef.current.onError(
                 new Error(`YouTube could not play this video (player error ${event.data}).`),
@@ -303,13 +327,27 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
             },
             onAutoplayBlocked: () => {
               stopTimePolling();
+              setAutoplayBlocked(true);
               latestPropsRef.current.onPlayingChange(false);
+              latestPropsRef.current.onAutoplayBlocked();
               if (playerRef.current) publishPlayerTime(playerRef.current);
             },
           },
         });
 
         playerRef.current = instance;
+        playerReadyTimeoutRef.current = window.setTimeout(() => {
+          if (playerReadyRef.current || playerRef.current !== instance) return;
+          playerReadyTimeoutRef.current = null;
+          playerRef.current = null;
+          initializingRef.current = false;
+          setApiLoading(false);
+          instance.destroy();
+          latestPropsRef.current.onError(
+            new Error('Timed out while connecting to the YouTube player.'),
+            true
+          );
+        }, 15000);
       })
       .catch((error: unknown) => {
         initializingRef.current = false;
@@ -339,7 +377,13 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
   useEffect(
     () => () => {
       stopTimePolling();
-      playerRef.current?.destroy();
+      if (playerReadyTimeoutRef.current !== null) {
+        window.clearTimeout(playerReadyTimeoutRef.current);
+      }
+      const activePlayer = playerRef.current;
+      playerRef.current = null;
+      playerReadyRef.current = false;
+      activePlayer?.destroy();
     },
     [stopTimePolling]
   );
@@ -362,6 +406,14 @@ export const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
           </div>
         )}
       </div>
+      {autoplayBlocked && (
+        <p
+          role="status"
+          className="absolute inset-x-gutter-sm bottom-12 rounded-lg bg-black/85 px-gutter-sm py-gutter-xs text-center font-label text-label-sm text-white"
+        >
+          Playback was blocked. Press Play again to start.
+        </p>
+      )}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-gutter-sm bg-gradient-to-t from-black/90 via-black/60 to-transparent px-gutter-md pb-gutter-sm pt-gutter-lg text-white">
         <span className="shrink-0 font-label text-label-sm text-white/80">
           YouTube

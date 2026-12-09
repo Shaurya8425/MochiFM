@@ -1,5 +1,5 @@
 import React from 'react';
-import { RADIO_CHANNELS } from '../data/catalog';
+import { RADIO_CHANNELS } from '../data/radio-channels';
 import { VinylTurntable } from './VinylTurntable';
 
 interface RadioViewProps {

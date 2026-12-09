@@ -1,7 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  EXPLORE_CHANNELS,
-  EXPLORE_TRACKS,
   type ChannelTrack,
   type CreatorChannel,
   type FocusTrack,
@@ -12,6 +10,11 @@ import {
 import { ChannelAvatar, ChannelModal } from './ChannelModal';
 
 interface ExploreViewProps {
+  channels: CreatorChannel[];
+  tracks: FocusTrack[];
+  isLoading: boolean;
+  loadError: string | null;
+  onRetry: () => void;
   nowPlayingTitle: string;
   isPlaying: boolean;
   onPlayTrack: (track: FocusTrack, queue: FocusTrack[]) => void;
@@ -45,6 +48,11 @@ const LENGTH_OPTIONS: Array<{ label: string; value: 'all' | LengthFilter }> = [
 const TRACKS_PER_PAGE = 24;
 
 export const ExploreView: React.FC<ExploreViewProps> = ({
+  channels,
+  tracks,
+  isLoading,
+  loadError,
+  onRetry,
   nowPlayingTitle,
   isPlaying,
   onPlayTrack,
@@ -74,8 +82,9 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   const closeChannelModal = useCallback(() => setModalChannel(null), []);
 
   const filteredChannels = useMemo(() => {
+    if (isLoading || loadError) return [];
     const q = searchQuery.trim().toLowerCase();
-    return EXPLORE_CHANNELS.filter((ch) => {
+    return channels.filter((ch) => {
       const matchMood = moodFilter === 'all' || ch.mood === moodFilter;
       const matchProf = professionFilter === 'all' || ch.profession === professionFilter;
       const matchLen = lengthFilter === 'all' || ch.length === lengthFilter;
@@ -85,11 +94,12 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       const matchQuery = !q || text.includes(q);
       return matchMood && matchProf && matchLen && matchQuery;
     });
-  }, [searchQuery, moodFilter, professionFilter, lengthFilter]);
+  }, [channels, searchQuery, moodFilter, professionFilter, lengthFilter, isLoading, loadError]);
 
   const filteredTracks = useMemo(() => {
+    if (isLoading || loadError) return [];
     const q = searchQuery.trim().toLowerCase();
-    return EXPLORE_TRACKS.filter((tr) => {
+    return tracks.filter((tr) => {
       const matchMood = moodFilter === 'all' || tr.mood === moodFilter;
       const matchProf = professionFilter === 'all' || tr.profession === professionFilter;
       const matchLen = lengthFilter === 'all' || tr.length === lengthFilter;
@@ -97,7 +107,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       const matchQuery = !q || text.includes(q);
       return matchMood && matchProf && matchLen && matchQuery;
     });
-  }, [searchQuery, moodFilter, professionFilter, lengthFilter]);
+  }, [tracks, searchQuery, moodFilter, professionFilter, lengthFilter, isLoading, loadError]);
 
   const totalPages = Math.max(1, Math.ceil(filteredTracks.length / TRACKS_PER_PAGE));
   const activePage = Math.min(currentPage, totalPages);
@@ -322,15 +332,29 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           ) : (
             <div className="p-gutter-lg rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-center justify-center gap-gutter-sm text-center">
               <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                No channels match the current search and filter selection.
+                {isLoading
+                  ? 'Loading channel data…'
+                  : loadError
+                    ? 'Channel data could not be loaded.'
+                    : 'No channels match the current search and filter selection.'}
               </p>
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="inline-flex items-center min-h-[40px] px-gutter-md py-gutter-xs rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md cursor-pointer"
-              >
-                Reset filters
-              </button>
+              {loadError ? (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="inline-flex min-h-[40px] cursor-pointer items-center rounded-full bg-light-primary px-gutter-md py-gutter-xs font-label text-label-md text-light-on-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:bg-dark-primary dark:text-dark-on-primary dark:focus-visible:ring-dark-primary"
+                >
+                  Retry
+                </button>
+              ) : !isLoading ? (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="inline-flex min-h-[40px] cursor-pointer items-center rounded-full bg-light-primary px-gutter-md py-gutter-xs font-label text-label-md text-light-on-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:bg-dark-primary dark:text-dark-on-primary dark:focus-visible:ring-dark-primary"
+                >
+                  Reset filters
+                </button>
+              ) : null}
             </div>
           )}
         </section>
@@ -399,15 +423,29 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           ) : (
             <div className="p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-center justify-center gap-gutter-sm text-center">
               <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                No tracks match the current filters.
+                {isLoading
+                  ? 'Loading channel tracks…'
+                  : loadError
+                    ? 'Channel tracks could not be loaded.'
+                    : 'No tracks match the current filters.'}
               </p>
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="inline-flex items-center min-h-[40px] px-gutter-md py-gutter-xs rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md cursor-pointer"
-              >
-                Reset filters
-              </button>
+              {loadError ? (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="inline-flex min-h-[40px] cursor-pointer items-center rounded-full bg-light-primary px-gutter-md py-gutter-xs font-label text-label-md text-light-on-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:bg-dark-primary dark:text-dark-on-primary dark:focus-visible:ring-dark-primary"
+                >
+                  Retry
+                </button>
+              ) : !isLoading ? (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="inline-flex min-h-[40px] cursor-pointer items-center rounded-full bg-light-primary px-gutter-md py-gutter-xs font-label text-label-md text-light-on-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:bg-dark-primary dark:text-dark-on-primary dark:focus-visible:ring-dark-primary"
+                >
+                  Reset filters
+                </button>
+              ) : null}
             </div>
           )}
 
@@ -421,7 +459,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                 onClick={() => setCurrentPage(activePage - 1)}
                 disabled={activePage <= 1}
                 aria-label="Previous page"
-                className="inline-flex min-h-[40px] items-center justify-center rounded-full border border-light-outline-variant bg-light-surface-container-high px-gutter-md py-gutter-xs font-label text-label-md text-light-on-surface transition-colors hover:text-light-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-outline-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface dark:hover:text-dark-primary"
+                className="inline-flex min-h-[40px] items-center justify-center rounded-full border border-light-outline-variant bg-light-surface-container-high px-gutter-md py-gutter-xs font-label text-label-md text-light-on-surface transition-colors hover:text-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-outline-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface dark:hover:text-dark-primary dark:focus-visible:ring-dark-primary"
               >
                 Previous
               </button>
@@ -436,7 +474,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                 onClick={() => setCurrentPage(activePage + 1)}
                 disabled={activePage >= totalPages}
                 aria-label="Next page"
-                className="inline-flex min-h-[40px] items-center justify-center rounded-full border border-light-outline-variant bg-light-surface-container-high px-gutter-md py-gutter-xs font-label text-label-md text-light-on-surface transition-colors hover:text-light-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-outline-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface dark:hover:text-dark-primary"
+                className="inline-flex min-h-[40px] items-center justify-center rounded-full border border-light-outline-variant bg-light-surface-container-high px-gutter-md py-gutter-xs font-label text-label-md text-light-on-surface transition-colors hover:text-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-outline-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface dark:hover:text-dark-primary dark:focus-visible:ring-dark-primary"
               >
                 Next
               </button>

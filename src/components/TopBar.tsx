@@ -1,12 +1,11 @@
 import React from 'react';
 
-export type AppView = 'radio' | 'explore';
+export type AppView = 'radio' | 'explore' | 'credits';
 
 interface TopBarProps {
   activeView: AppView;
   onChangeView: (view: AppView) => void;
   isPlaying: boolean;
-  bpmLabel: string;
   isDark: boolean;
   onToggleTheme: () => void;
 }
@@ -75,6 +74,22 @@ export const TopBar: React.FC<TopBarProps> = ({
               explore
             </span>
             <span className="hidden md:inline">Explore</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeView('credits')}
+            aria-current={activeView === 'credits' ? 'page' : undefined}
+            aria-label="About and credits"
+            className={`inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary md:h-auto md:min-h-[36px] md:w-auto md:px-gutter-md md:py-gutter-xs ${
+              activeView === 'credits'
+                ? 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary'
+                : 'text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-high dark:hover:text-dark-on-surface'
+            }`}
+          >
+            <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+              info
+            </span>
+            <span className="hidden md:inline">About</span>
           </button>
         </nav>
       </div>

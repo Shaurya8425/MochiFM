@@ -5,6 +5,7 @@ interface PlaybackBarProps {
   nowPlayingTitle: string;
   nowPlayingCredit: string;
   nowPlayingUrl: string;
+  notice: string | null;
   isPlaying: boolean;
   isMuted: boolean;
   volume: number;
@@ -22,6 +23,7 @@ export const PlaybackBar: React.FC<PlaybackBarProps> = ({
   nowPlayingTitle,
   nowPlayingCredit,
   nowPlayingUrl,
+  notice,
   isPlaying,
   isMuted,
   volume,
@@ -62,7 +64,7 @@ export const PlaybackBar: React.FC<PlaybackBarProps> = ({
               href={nowPlayingUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="shrink-0 truncate font-label text-label-sm text-light-primary underline decoration-light-primary underline-offset-4 hover:text-light-on-surface dark:text-dark-primary dark:decoration-dark-primary dark:hover:text-dark-on-surface"
+              className="shrink-0 truncate font-label text-label-sm text-light-primary underline decoration-light-primary underline-offset-4 hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:text-dark-primary dark:decoration-dark-primary dark:hover:text-dark-on-surface dark:focus-visible:ring-dark-primary"
             >
               {nowPlayingCredit}
             </a>
@@ -72,6 +74,14 @@ export const PlaybackBar: React.FC<PlaybackBarProps> = ({
             </span>
           ) : null}
         </div>
+        {notice && (
+          <p
+            role="status"
+            className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+          >
+            {notice}
+          </p>
+        )}
         <PlaybackProgress currentTime={currentTime} duration={duration} onSeek={onSeek} />
       </div>
 
@@ -112,7 +122,7 @@ export const PlaybackBar: React.FC<PlaybackBarProps> = ({
           </button>
         </div>
 
-        <label className="flex min-w-[8rem] flex-1 items-center gap-gutter-sm rounded-full border border-light-outline-variant bg-light-surface-container-high px-gutter-sm py-gutter-xs dark:border-dark-outline-variant dark:bg-dark-surface-container-high md:flex-none md:gap-gutter-sm md:px-gutter-md md:py-gutter-sm">
+        <div className="flex min-w-[8rem] flex-1 items-center gap-gutter-sm rounded-full border border-light-outline-variant bg-light-surface-container-high px-gutter-sm py-gutter-xs dark:border-dark-outline-variant dark:bg-dark-surface-container-high md:flex-none md:gap-gutter-sm md:px-gutter-md md:py-gutter-sm">
           <button
             type="button"
             onClick={onToggleMute}
@@ -123,7 +133,6 @@ export const PlaybackBar: React.FC<PlaybackBarProps> = ({
               {isMuted || volume === 0 ? 'volume_off' : 'volume_up'}
             </span>
           </button>
-          <span className="sr-only">Volume</span>
           <input
             type="range"
             min={0}
@@ -137,7 +146,7 @@ export const PlaybackBar: React.FC<PlaybackBarProps> = ({
           <span className="w-8 shrink-0 text-right font-mono text-mono-md tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
             {isMuted ? '0%' : `${volume}%`}
           </span>
-        </label>
+        </div>
       </div>
     </nav>
   </div>

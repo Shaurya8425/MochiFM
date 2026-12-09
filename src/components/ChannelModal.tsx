@@ -36,6 +36,10 @@ export const ChannelAvatar: React.FC<ChannelAvatarProps> = ({
     <img
       src={src}
       alt={alt}
+      width={112}
+      height={112}
+      loading="lazy"
+      decoding="async"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={className}
