@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T06:16:13.817Z",
+  "generatedAt": "2026-12-15T06:11:51.694Z",
   "channel": {
     "name": "is it sunday?",
     "handle": "@isitsundayalready",
@@ -78,7 +78,7 @@
       "id": "O7lThcs4eTA",
       "title": "if it's nice, play it twice.",
       "channelHandle": "@isitsundayalready",
-      "durationSeconds": 2959,
+      "durationSeconds": 2960,
       "professions": [
         "developer",
         "designer",
