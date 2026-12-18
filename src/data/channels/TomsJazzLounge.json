@@ -1,15 +1,28 @@
 {
-  "generatedAt": "2026-12-17T06:09:25.393Z",
+  "generatedAt": "2026-12-18T06:08:31.178Z",
   "channel": {
     "name": "Tom’s Jazz Lounge",
     "handle": "@TomsJazzLounge",
     "avatar": "https://yt3.ggpht.com/yByfBvVHrLb8YDnRRJ_hxP5aBnUpU5wxUYKHASa2uc62QoW2zpr2g3V5kxztfjsZ1aAQBwo3Ww=s800-c-k-c0x00ffffff-no-rj",
     "url": "https://www.youtube.com/@TomsJazzLounge",
     "description": "Slow Noir Jazz with Tom for Midnight Relaxation.\nsweet on Spotify \nhttps://open.spotify.com/artist/76ZdGAziZ4Wye7IJ1HWcP3\n\n",
-    "trackCount": 122,
+    "trackCount": 123,
     "mood": "Late Night"
   },
   "tracks": [
+    {
+      "id": "5PLivhy5b60",
+      "title": "Christmas Lights Throughout the City at Night Make This Vintage Jazz Even Better",
+      "channelHandle": "@TomsJazzLounge",
+      "durationSeconds": 10952,
+      "professions": [
+        "developer",
+        "designer",
+        "writer",
+        "student"
+      ],
+      "thumbnail": "https://i.ytimg.com/vi/5PLivhy5b60/maxresdefault.jpg"
+    },
     {
       "id": "a4dOBQdDGqc",
       "title": "Relaxing Instrumental Jazz Christmas - Snowy Cabin Ambience",
