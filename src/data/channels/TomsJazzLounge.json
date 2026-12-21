@@ -1,15 +1,28 @@
 {
-  "generatedAt": "2026-12-20T06:08:06.586Z",
+  "generatedAt": "2026-12-21T06:11:52.919Z",
   "channel": {
     "name": "Tom’s Jazz Lounge",
     "handle": "@TomsJazzLounge",
     "avatar": "https://yt3.ggpht.com/yByfBvVHrLb8YDnRRJ_hxP5aBnUpU5wxUYKHASa2uc62QoW2zpr2g3V5kxztfjsZ1aAQBwo3Ww=s800-c-k-c0x00ffffff-no-rj",
     "url": "https://www.youtube.com/@TomsJazzLounge",
     "description": "Slow Noir Jazz with Tom for Midnight Relaxation.\nsweet on Spotify \nhttps://open.spotify.com/artist/76ZdGAziZ4Wye7IJ1HWcP3\n\n",
-    "trackCount": 123,
+    "trackCount": 124,
     "mood": "Late Night"
   },
   "tracks": [
+    {
+      "id": "tyOLy0ZEwco",
+      "title": "Cozy Christmas Jazz & Crackling Fireplace Ambience",
+      "channelHandle": "@TomsJazzLounge",
+      "durationSeconds": 10865,
+      "professions": [
+        "developer",
+        "designer",
+        "writer",
+        "student"
+      ],
+      "thumbnail": "https://i.ytimg.com/vi/tyOLy0ZEwco/maxresdefault.jpg"
+    },
     {
       "id": "5PLivhy5b60",
       "title": "Christmas Lights Throughout the City at Night Make This Vintage Jazz Even Better",

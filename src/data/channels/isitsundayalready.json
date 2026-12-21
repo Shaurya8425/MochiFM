@@ -1,14 +1,27 @@
 {
-  "generatedAt": "2026-12-20T06:08:05.865Z",
+  "generatedAt": "2026-12-21T06:11:52.042Z",
   "channel": {
     "name": "is it sunday?",
     "handle": "@isitsundayalready",
     "avatar": "https://yt3.ggpht.com/WnTRI5I_S_5u3cRaYB6-3e4JbdbZt-P1H83CJgmrNrW2O8K1_MTbo4EPyGQmnsmxy4bvKsZAZg=s800-c-k-c0x00ffffff-no-rj",
     "url": "https://www.youtube.com/@isitsundayalready",
     "description": "it's been a long week, huh? time to take a breath ツ\n",
-    "trackCount": 102
+    "trackCount": 103
   },
   "tracks": [
+    {
+      "id": "1O_qwppTKaE",
+      "title": "good news only!",
+      "channelHandle": "@isitsundayalready",
+      "durationSeconds": 3601,
+      "professions": [
+        "developer",
+        "designer",
+        "writer",
+        "student"
+      ],
+      "thumbnail": "https://i.ytimg.com/vi/1O_qwppTKaE/fhddefault.jpg"
+    },
     {
       "id": "iRx5asjT15Q",
       "title": "that time of the year, again.",
