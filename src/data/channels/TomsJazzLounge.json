@@ -1,15 +1,28 @@
 {
-  "generatedAt": "2026-12-23T06:08:42.766Z",
+  "generatedAt": "2026-12-24T06:08:56.697Z",
   "channel": {
     "name": "Tom’s Jazz Lounge",
     "handle": "@TomsJazzLounge",
     "avatar": "https://yt3.ggpht.com/yByfBvVHrLb8YDnRRJ_hxP5aBnUpU5wxUYKHASa2uc62QoW2zpr2g3V5kxztfjsZ1aAQBwo3Ww=s800-c-k-c0x00ffffff-no-rj",
     "url": "https://www.youtube.com/@TomsJazzLounge",
     "description": "Slow Noir Jazz with Tom for Midnight Relaxation.\nsweet on Spotify \nhttps://open.spotify.com/artist/76ZdGAziZ4Wye7IJ1HWcP3\n\n",
-    "trackCount": 124,
+    "trackCount": 125,
     "mood": "Late Night"
   },
   "tracks": [
+    {
+      "id": "wm9yD-ihZMY",
+      "title": "Christmas Jazz From the 1940s-1960s To Comfort your Evening",
+      "channelHandle": "@TomsJazzLounge",
+      "durationSeconds": 10971,
+      "professions": [
+        "developer",
+        "designer",
+        "writer",
+        "student"
+      ],
+      "thumbnail": "https://i.ytimg.com/vi/wm9yD-ihZMY/maxresdefault.jpg"
+    },
     {
       "id": "tyOLy0ZEwco",
       "title": "Cozy Christmas Jazz & Crackling Fireplace Ambience",
