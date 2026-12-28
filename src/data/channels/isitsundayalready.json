@@ -1,14 +1,27 @@
 {
-  "generatedAt": "2026-12-27T06:08:11.864Z",
+  "generatedAt": "2026-12-28T06:12:36.895Z",
   "channel": {
     "name": "is it sunday?",
     "handle": "@isitsundayalready",
     "avatar": "https://yt3.ggpht.com/WnTRI5I_S_5u3cRaYB6-3e4JbdbZt-P1H83CJgmrNrW2O8K1_MTbo4EPyGQmnsmxy4bvKsZAZg=s800-c-k-c0x00ffffff-no-rj",
     "url": "https://www.youtube.com/@isitsundayalready",
     "description": "it's been a long week, huh? time to take a breath ツ\n",
-    "trackCount": 103
+    "trackCount": 104
   },
   "tracks": [
+    {
+      "id": "ieACsIVGThA",
+      "title": "what if it all works out?",
+      "channelHandle": "@isitsundayalready",
+      "durationSeconds": 3601,
+      "professions": [
+        "developer",
+        "designer",
+        "writer",
+        "student"
+      ],
+      "thumbnail": "https://i.ytimg.com/vi/ieACsIVGThA/fhddefault.jpg"
+    },
     {
       "id": "1O_qwppTKaE",
       "title": "good news only!",
